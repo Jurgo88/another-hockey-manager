@@ -336,6 +336,13 @@ amendment). A generated league draws budgets from its seed; the 2025-26 roster
 file carries each Club's real payroll. The payroll targets are reported in the
 long run until the author decides to assert them.
 
+Item 8 is split in two. 8a is done in #149: every Club has its own view of every
+Player, an estimate about the truth that narrows with the league Fixtures it
+sees and with its 12 assignments a scouting year. The view is held in the
+`scout/` module, and the scouting state carries counts only (ADR-035 amendment).
+Nothing reads the view yet, so runs are unchanged. 8b moves the assistant's
+decisions over to the view.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the
