@@ -608,9 +608,12 @@ The standard deviation of points (16.1 ±3, above) is the measured guard on the
 same thing in results; Club strength guards it in the Rosters, where a run
 converges first.
 
-With budgets (ADR-034, #145) the payroll rows are reported in the long run, not
-yet asserted, as the author chose on 2026-12-03. Over the eight generated
-leagues, as a Season ends:
+With budgets (ADR-034, #145) the long run asserts two payroll rows of Season 10:
+the league payroll and the standard deviation of Club payrolls (#147). It
+reports the other three, as the author chose on 2026-12-03. The highest Club
+payroll sits at the edge of its band. The first Season and the lowest Club
+payroll are left for calibration in item 9. Over the eight generated leagues,
+as a Season ends:
 
 | Row | Season 1 | Season 10 |
 | --- | --- | --- |
