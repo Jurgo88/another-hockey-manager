@@ -1,4 +1,4 @@
-import { farmOf, type Club } from '../domain/club.js'
+import { budgetOf, farmOf, type Club } from '../domain/club.js'
 import {
   entryLevelYears,
   statusOnExpiry,
@@ -13,7 +13,7 @@ import {
   type PlayerId,
   type PositionGroup,
 } from '../domain/player.js'
-import type { Rng } from '../rng/index.js'
+import { gaussian, type Rng } from '../rng/index.js'
 import { NHL_CAP_SHARES } from './nhl-cap-shares.js'
 
 /**
@@ -229,12 +229,14 @@ function mapActive(club: Club, f: <P extends Player>(player: P) => P): Club {
 }
 
 /**
- * A Club over the cap with every contract above the minimum brought down in
- * proportion to what it pays above it, so that it opens at the cap (ADR-030).
+ * A Club over its budget, the cap without one, with every contract above the
+ * minimum brought down in proportion to what it pays above it, so that it
+ * opens at its budget (ADR-030, ADR-034).
  */
 export function withinCap(rules: CapRules, club: Club): Club {
+  const limit = budgetOf(club)
   const total = payroll(club, rules.buried)
-  if (total <= 1) return club
+  if (total <= limit) return club
   const players = [...club.skaters, ...club.goalies]
   const floor = players.reduce(
     (sum, player) => sum + Math.min(player.contract?.capHit ?? 0, rules.minimum),
@@ -242,7 +244,7 @@ export function withinCap(rules: CapRules, club: Club): Club {
   )
   // What the farm counts above the allowance stays as it is.
   const farm = total - payroll(mapFarmOut(club))
-  const k = (1 - farm - floor) / (total - farm - floor)
+  const k = (limit - farm - floor) / (total - farm - floor)
   return mapActive(club, (player) => {
     const contract = player.contract
     if (!contract || contract.capHit <= rules.minimum) return player
@@ -260,17 +262,33 @@ export function withinCap(rules: CapRules, club: Club): Club {
 }
 
 /**
- * A league's Clubs as it opens (ADR-030): every Player without a contract gets
- * the one his place and age give him, each from a stream of his own (D-08), and
- * a Club over the cap is brought down to it. A contract a roster file carries
- * is kept.
+ * A Club's budget drawn by the rules (ADR-034, #145): normal about their mean,
+ * kept between their margin over the floor and the cap, and rounded down to
+ * whole currency, so that the last bit of the platform's `log` and `cos` cannot
+ * move it (D-01). Undefined when the rules draw none.
+ */
+export function drawBudget(rules: CapRules, rng: Rng): number | undefined {
+  const rule = rules.budgets
+  if (!rule) return undefined
+  const drawn = rule.mean + rule.sd * gaussian(rng)
+  const low = rules.lowerLimit + rule.aboveFloor
+  const budget = Math.min(1, Math.max(low, drawn))
+  return Math.floor(budget * rules.upperLimit) / rules.upperLimit
+}
+
+/**
+ * A league's Clubs as it opens (ADR-030): a Club without a budget draws one
+ * from a stream of its own (ADR-034, D-08), every Player without a contract
+ * gets the one his place and age give him, each from a stream of his own, and
+ * a Club over its budget is brought down to it. A budget or a contract a
+ * roster file carries is kept.
  */
 export function openingContracts(rules: CapRules, clubs: readonly Club[], rng: Rng): Club[] {
   const places = placesOf(clubs)
   return clubs.map((club) =>
     withinCap(
       rules,
-      mapPlayers(club, (player) =>
+      mapPlayers(budgeted(rules, club, rng), (player) =>
         player.contract
           ? player
           : {
@@ -280,6 +298,18 @@ export function openingContracts(rules: CapRules, clubs: readonly Club[], rng: R
       ),
     ),
   )
+}
+
+/**
+ * A Club with the budget it carries, kept between the floor and the cap
+ * (ADR-034), or one drawn from its own stream.
+ */
+function budgeted(rules: CapRules, club: Club, rng: Rng): Club {
+  if (club.budget !== undefined) {
+    return { ...club, budget: Math.min(1, Math.max(rules.lowerLimit, club.budget)) }
+  }
+  const budget = drawBudget(rules, rng.fork(`budget:${club.id}`))
+  return budget === undefined ? club : { ...club, budget }
 }
 
 /**

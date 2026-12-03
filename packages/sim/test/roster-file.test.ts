@@ -171,8 +171,8 @@ describe('roster file validation', () => {
   })
 
   it('refuses a newer version', () => {
-    expect(problemsOf({ ...exported(), formatVersion: 4 })).toEqual([
-      'formatVersion: 4 is newer than this version of the game reads (3)',
+    expect(problemsOf({ ...exported(), formatVersion: 5 })).toEqual([
+      'formatVersion: 5 is newer than this version of the game reads (4)',
     ])
   })
 
@@ -256,11 +256,22 @@ describe('roster file validation', () => {
 describe('contracts in the file (ADR-030, #125)', () => {
   it('writes each cap hit in whole currency against the cap it names', () => {
     const file = exported()
-    expect(file.formatVersion).toBe(3)
+    expect(file.formatVersion).toBe(4)
     expect(file.capUpperLimit).toBe(CAP)
     const contract = skaterOf(file, 0, 0).contract as { capHit: number }
     expect(Number.isInteger(contract.capHit)).toBe(true)
     expect(contract.capHit / CAP).toBe(rosters.clubs[0]!.skaters[0]!.contract!.capHit)
+  })
+
+  it('writes a Club’s budget in whole currency and reads it back (version 4, ADR-034)', () => {
+    const file = exported()
+    const budget = file.clubs[0]!.budget as number
+    expect(Number.isInteger(budget)).toBe(true)
+    expect(budget / CAP).toBeCloseTo(rosters.clubs[0]!.budget!, 8)
+    expect(rostersFromFile(file, NHL_2026_27).clubs[0]!.budget).toBe(budget / CAP)
+    expect(problemsOf({ ...file, formatVersion: 3 })).toContain(
+      'clubs[0].budget: is not a field of format version 3',
+    )
   })
 
   it('keeps the share of the cap when the file names another cap', () => {
@@ -285,6 +296,7 @@ describe('contracts in the file (ADR-030, #125)', () => {
     const file = nhlRostersOnly(exported())
     file.formatVersion = 1
     delete file.capUpperLimit
+    for (const club of file.clubs) delete club.budget
     for (const club of file.clubs)
       for (const player of [
         ...(club.skaters as Record<string, unknown>[]),

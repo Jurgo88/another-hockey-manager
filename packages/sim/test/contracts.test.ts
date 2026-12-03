@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { NHL_CAP_RULES } from '../src/data/nhl-2026-27.js'
-import type { Club } from '../src/domain/club.js'
+import { budgetOf, type Club } from '../src/domain/club.js'
 import type { Contract } from '../src/domain/contract.js'
 import type { Player } from '../src/domain/player.js'
 import {
   askingContract,
+  drawBudget,
   entryLevelContract,
   minimumContract,
   openingContracts,
@@ -126,8 +127,61 @@ describe('the ask', () => {
   })
 })
 
+describe('budgets (ADR-034, #145)', () => {
+  let opened: SeasonState
+
+  beforeAll(async () => {
+    opened = await startSeason(1)
+  })
+
+  it('draws every Club a budget between the floor and the cap, in whole currency', () => {
+    const low = rules.lowerLimit + rules.budgets!.aboveFloor
+    for (const club of opened.clubs) {
+      const budget = club.budget!
+      expect(budget).toBeGreaterThanOrEqual(low - 1 / rules.upperLimit)
+      expect(budget).toBeLessThanOrEqual(1)
+      const currency = budget * rules.upperLimit
+      expect(Math.abs(currency - Math.round(currency))).toBeLessThan(1e-6)
+    }
+    expect(new Set(opened.clubs.map(budgetOf)).size).toBeGreaterThan(opened.clubs.length / 2)
+  })
+
+  it('draws them from the seed, one stream per Club (D-08)', async () => {
+    const again = await startSeason(1)
+    expect(again.clubs.map(budgetOf)).toEqual(opened.clubs.map(budgetOf))
+    const other = await startSeason(2)
+    expect(other.clubs.map(budgetOf)).not.toEqual(opened.clubs.map(budgetOf))
+  })
+
+  it('opens every Club at or under its budget', () => {
+    for (const club of opened.clubs) {
+      expect(payroll(club, rules.buried)).toBeLessThanOrEqual(budgetOf(club) + 1e-9)
+    }
+  })
+
+  it('keeps a budget a Club carries, between the floor and the cap', () => {
+    const club = unsignedClub(opened.clubs[0]!)
+    const opening = (budget: number) =>
+      openingContracts(rules, [{ ...club, budget }], rng())[0]!.budget
+    expect(opening(0.9)).toBe(0.9)
+    expect(opening(0.5)).toBe(rules.lowerLimit)
+    expect(opening(1.2)).toBe(1)
+  })
+
+  it('draws none when the rules have no budgets: the cap is the limit', () => {
+    const capOnly = { ...rules }
+    delete capOnly.budgets
+    expect(drawBudget(capOnly, rng())).toBeUndefined()
+    const bare = unsignedClub(opened.clubs[0]!)
+    delete bare.budget
+    const club = openingContracts(capOnly, [bare], rng())[0]!
+    expect(club.budget).toBeUndefined()
+    expect(budgetOf(club)).toBe(1)
+  })
+})
+
 describe('the cap at opening', () => {
-  it('brings a Club over the cap down to it, the minimum untouched', async () => {
+  it('brings a Club over its budget down to it, the minimum untouched', async () => {
     const club = (await startSeason(1)).clubs[0]!
     const doubled = {
       ...club,
@@ -139,7 +193,7 @@ describe('the cap at opening', () => {
     }
     expect(payroll(doubled, rules.buried)).toBeGreaterThan(1)
     const brought = withinCap(rules, doubled)
-    expect(payroll(brought, rules.buried)).toBeCloseTo(1, 4)
+    expect(payroll(brought, rules.buried)).toBeCloseTo(budgetOf(club), 4)
     const minimums = (c: Club) =>
       playersOf(c).filter((p) => p.contract!.capHit === rules.minimum).length
     expect(minimums(brought)).toBe(minimums(doubled))

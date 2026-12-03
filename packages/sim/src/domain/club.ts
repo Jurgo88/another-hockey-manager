@@ -31,6 +31,17 @@ export interface Club {
    * active Roster, and the farm is empty until the next Season assigns them.
    */
   farm?: readonly Player[]
+  /**
+   * The most the Club will pay in wages, as a share of the cap, between the floor
+   * and the cap (ADR-034). It counts what the cap counts and stays for the run.
+   * Optional: a Club without one is limited by the cap alone.
+   */
+  budget?: number
+}
+
+/** A Club's wage limit as a share of the cap: its budget, or the cap without one (ADR-034). */
+export function budgetOf(club: Club): number {
+  return club.budget ?? 1
 }
 
 /** A Club's farm, empty when it has none. */

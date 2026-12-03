@@ -9,7 +9,7 @@ import { fetchEdge, fetchMovement, fetchOutcome, fetchSeason } from './nhl/api.j
 import { movementOf } from './nhl/movement.js'
 import { outcomeOf } from './nhl/outcome.js'
 import { recordsOf } from './nhl/records.js'
-import { withContracts } from './roster-contracts.js'
+import { withBudgets, withContracts } from './roster-contracts.js'
 
 /**
  * ADR-021: estimate real NHL Rosters for a season and write them as a roster
@@ -93,8 +93,10 @@ async function main(): Promise<void> {
   const year = Number(season.slice(0, 4))
   if (ARCHIVED_VIEWS[year] || year === 2026) {
     const { players } = movementOf(await fetchMovement([season], fetchOptions))
-    const signed = withContracts(rosters, await fetchView(year, fetchOptions), players)
-    writeFileSync(path, writeRosterFile(signed.rosters, signed.upperLimit))
+    const view = await fetchView(year, fetchOptions)
+    const signed = withContracts(rosters, view, players)
+    // Each Club's real payroll is its budget (ADR-034, #145).
+    writeFileSync(path, writeRosterFile(withBudgets(signed.rosters, view), signed.upperLimit))
     console.log(summary(signed.rosters))
     console.log(`${signed.contracted} of ${signed.players} Players hold their real contract`)
   } else {

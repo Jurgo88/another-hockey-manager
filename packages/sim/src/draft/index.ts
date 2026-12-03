@@ -636,6 +636,8 @@ export function describeMovesViolation(violation: MovesViolation): string {
       return 'the Club could not dress a Lineup'
     case 'overCap':
       return `the Club would pay ${(violation.payroll * 100).toFixed(1)}% of the cap`
+    case 'overBudget':
+      return `the Club would pay ${(violation.payroll * 100).toFixed(1)}% of the cap, above its budget of ${(violation.budget * 100).toFixed(1)}%`
   }
 }
 
