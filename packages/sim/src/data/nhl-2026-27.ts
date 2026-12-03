@@ -224,6 +224,9 @@ export const NHL_CAP_RULES: CapRules = {
   // revises the threshold in an attachment not read (#133).
   rosterEmergency: { maxCapHit: (850_000 + 100_000) / NHL_CAP_2026_27 },
   retention: { maxShare: 0.5, maxContracts: 3 },
+  // A Club's budget (ADR-034, #145), fitted to the payroll targets of
+  // 04-validation-targets.md: real payrolls spread 6.8 to 9.6 pp about 94 to 96%.
+  budgets: { mean: 0.97, sd: 0.05, aboveFloor: 0.03 },
 }
 
 /**

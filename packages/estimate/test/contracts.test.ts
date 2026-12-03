@@ -18,7 +18,7 @@ import {
   termsAtSigning,
 } from '../src/contracts.js'
 import type { SeasonPlayer } from '../src/nhl/movement.js'
-import { withContracts } from '../src/roster-contracts.js'
+import { withBudgets, withContracts } from '../src/roster-contracts.js'
 import type { CompetitionRosters } from '@ahm/sim'
 
 /** CapWages' field for the Club that signed a contract: its word, not this domain's (D-07). */
@@ -228,5 +228,28 @@ describe('real contracts on estimated Rosters (#125)', () => {
       onExpiry: 'restricted',
     })
     expect(fill!.contract).toBeUndefined()
+  })
+})
+
+describe('real payrolls as budgets (ADR-034, #145)', () => {
+  const rostersOf = (code: string) =>
+    ({
+      structure: {},
+      clubs: [{ id: 'x', code, skaters: [], goalies: [] }],
+    }) as unknown as CompetitionRosters
+  const budgetAt = (payroll: number, code = 'TOR') =>
+    withBudgets(rostersOf(code), viewOf(2025, [page([], payroll)])).clubs[0]!.budget
+
+  it('gives each Club its real payroll as a share of the cap', () => {
+    expect(budgetAt(85_000_000)).toBe(0.85)
+  })
+
+  it('keeps it between the floor and the cap', () => {
+    expect(budgetAt(104_000_000)).toBe(1)
+    expect(budgetAt(60_000_000)).toBe(0.7)
+  })
+
+  it('leaves a Club the view does not show to draw its own', () => {
+    expect(budgetAt(85_000_000, 'XYZ')).toBeUndefined()
   })
 })

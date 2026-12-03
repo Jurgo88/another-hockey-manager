@@ -16,6 +16,7 @@ import {
   isSeasonOver,
   proposedReSignings,
   reSigningNoticesOf,
+  reSigningViolations,
   runDraft,
   runReSigning,
   setReSignings,
@@ -171,6 +172,36 @@ describe('the re-signing window', () => {
       InvalidReSigningsError,
     )
     expect(proposedReSignings(full, club.id).some((r) => r.playerId === dear.id)).toBe(false)
+  })
+
+  it('refuses re-signings above the Club’s budget, under the cap, naming it (ADR-034)', () => {
+    // A Club that could re-sign a Player above the minimum under the cap.
+    const fits = window.clubs.flatMap((c) =>
+      expiringPlayers(window, c.id)
+        .filter((p) => askOf(window, p.id).capHit > rules.minimum)
+        .filter((p) => {
+          const trial = {
+            ...window,
+            clubs: window.clubs.map((x) => (x.id === c.id ? { ...x, budget: 1 } : x)),
+          }
+          return reSigningViolations(trial, c.id, [{ playerId: p.id, years: 2 }]).length === 0
+        })
+        .map((p) => ({ club: c, player: p })),
+    )[0]!
+    const poor: Offseason = {
+      ...window,
+      clubs: window.clubs.map((c) =>
+        c.id === fits.club.id ? { ...c, budget: rules.lowerLimit } : c,
+      ),
+    }
+    const reSigning = [{ playerId: fits.player.id, years: 2 }]
+    const violations = reSigningViolations(poor, fits.club.id, reSigning)
+    expect(violations).toHaveLength(1)
+    expect(violations[0]).toMatchObject({ kind: 'overBudget', budget: rules.lowerLimit })
+    expect(() => setReSignings(poor, fits.club.id, reSigning)).toThrow(InvalidReSigningsError)
+    expect(proposedReSignings(poor, fits.club.id).some((r) => r.playerId === fits.player.id)).toBe(
+      false,
+    )
   })
 
   it('makes a Manager’s choice: a term of his own, and a Player let go (D-04)', () => {

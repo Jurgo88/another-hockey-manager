@@ -40,11 +40,15 @@ import {
  * apart from its active Roster, and a Player his service for waivers. A Club then holds the shape of every contracted
  * Player, active Roster and farm together; a Club without a farm may still hold
  * the NHL Roster alone, 16-10-3, which a Season completes with a farm.
+ *
+ * Version 4 adds budgets (ADR-034, #145): a Club may name the most it pays in
+ * wages, in whole currency against `capUpperLimit`. A Club without one draws
+ * its budget as a generated league does.
  */
 
 export const ROSTER_FILE_FORMAT = 'ahm-roster'
-export const ROSTER_FILE_VERSION = 3
-const VERSIONS_READ = [1, 2, 3] as const
+export const ROSTER_FILE_VERSION = 4
+const VERSIONS_READ = [1, 2, 3, 4] as const
 
 
 export interface RosterFile {
@@ -73,6 +77,8 @@ export interface RosterFileClub {
   /** On the farm, off the active Roster (version 3). */
   farmSkaters?: readonly RosterFileSkater[]
   farmGoalies?: readonly RosterFileGoalie[]
+  /** The most the Club pays in wages, in whole currency (version 4, ADR-034). */
+  budget?: number
 }
 
 interface RosterFilePlayer {
@@ -131,6 +137,7 @@ const CLUB_FIELDS = [
   'goalies',
   'farmSkaters',
   'farmGoalies',
+  'budget',
 ] as const
 const PLAYER_FIELDS = [
   'id',
@@ -205,11 +212,13 @@ function filePlayer(player: Skater | Goalie, capUpperLimit: number | undefined):
  * against `capUpperLimit`, which Rosters with any contract need.
  */
 export function rosterFileOf(rosters: CompetitionRosters, capUpperLimit?: number): RosterFile {
-  const contracted = rosters.clubs.some((club) =>
-    [...club.skaters, ...club.goalies, ...(club.farm ?? [])].some((player) => player.contract),
+  const contracted = rosters.clubs.some(
+    (club) =>
+      club.budget !== undefined ||
+      [...club.skaters, ...club.goalies, ...(club.farm ?? [])].some((player) => player.contract),
   )
   if (contracted && capUpperLimit === undefined) {
-    throw new Error('Rosters with contracts need the cap their cap hits are shares of')
+    throw new Error('Rosters with contracts or budgets need the cap their shares are of')
   }
   const fileSkater = (skater: Skater): RosterFileSkater => ({
     ...filePlayer(skater, capUpperLimit),
@@ -240,6 +249,9 @@ export function rosterFileOf(rosters: CompetitionRosters, capUpperLimit?: number
               farmSkaters: farm.filter((p): p is Skater => p.kind === 'skater').map(fileSkater),
               farmGoalies: farm.filter((p): p is Goalie => p.kind === 'goalie').map(fileGoalie),
             }
+          : {}),
+        ...(club.budget !== undefined && capUpperLimit !== undefined
+          ? { budget: Math.round(club.budget * capUpperLimit) }
           : {}),
       }
     }),
@@ -470,6 +482,15 @@ function checkClub(check: Checker, value: unknown, path: string, file: FileConte
     return check.array(club, key, path) ?? []
   }
 
+  if (club.budget !== undefined) {
+    if (file.version < 4) check.add(`${path}.budget`, `is not a field of format version ${file.version}`)
+    else {
+      if (!file.capUpperLimit) check.add(`${path}.budget`, 'needs the file to name its capUpperLimit')
+      // Kept between the floor and the cap when a league opens (ADR-034).
+      check.wholeNumber(club, 'budget', path, 1, Number.MAX_SAFE_INTEGER)
+    }
+  }
+
   checkSkaters('skaters')
   checkSkaters('farmSkaters')
   const goalies = checkGoalies('goalies') + checkGoalies('farmGoalies')
@@ -606,6 +627,7 @@ function importedClub(club: RosterFileClub, capUpperLimit: number | undefined): 
     skaters: club.skaters.map(skater),
     goalies: club.goalies.map(goalie),
     ...(club.farmSkaters !== undefined || club.farmGoalies !== undefined ? { farm } : {}),
+    ...(club.budget !== undefined && capUpperLimit ? { budget: club.budget / capUpperLimit } : {}),
   }
 }
 

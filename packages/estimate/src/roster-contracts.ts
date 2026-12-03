@@ -57,3 +57,20 @@ export function withContracts(
   }))
   return { rosters: { ...rosters, clubs }, upperLimit, contracted, players: total }
 }
+
+/**
+ * The Rosters with each Club's budget (ADR-034, #145): its real payroll in the
+ * view's season, as a share of that season's cap, kept between the floor and
+ * the cap. A payroll above the cap through injury relief is a budget at the
+ * cap. A Club the view does not show draws its budget as a generated league does.
+ */
+export function withBudgets(rosters: CompetitionRosters, view: CapView): CompetitionRosters {
+  const byCode = new Map(view.clubs.map((club) => [club.club, club]))
+  const clubs = rosters.clubs.map((club) => {
+    const real = byCode.get(club.code)
+    if (!real) return club
+    const floor = real.lowerLimit / real.upperLimit
+    return { ...club, budget: Math.min(1, Math.max(floor, real.payroll / real.upperLimit)) }
+  })
+  return { ...rosters, clubs }
+}

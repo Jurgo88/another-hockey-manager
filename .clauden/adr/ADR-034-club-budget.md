@@ -63,3 +63,31 @@ the gate would have to absorb.
 - The spread of budgets is a lever of the long-run calibration, bounded by what
   real payrolls measure.
 - The lower limit of the cap (ADR-031) still binds: no budget is below the floor.
+
+## Amendment, 2026-12-03: budgets as built (#145)
+
+- **Held and drawn.** `Club.budget` is a share of the cap. A Club without one
+  is limited by the cap, so states stored before #145 keep their rules. The
+  draw is a value of the cap rules, `CapRules.budgets`, which the NHL format
+  sets to normal about 0.97 with standard deviation 0.05, kept between 3 pp over
+  the floor and the cap. It is rounded down to whole currency, so that the last
+  bit of the platform's `log` and `cos` cannot move it (D-01). Each Club draws
+  from a stream of its own (D-08) as the league opens, before the opening
+  contracts are brought down to its budget.
+- **Where it binds.** Every check of the cap between Seasons and in the regular
+  Season reads the Club's budget: re-signing, offers to free agents, roster
+  moves, waiver claims, call-ups and trades. A move that stays under the cap
+  but takes the Club over its budget is refused as `overBudget`, naming the
+  budget. The playoff cap on the dressed Lineup stays at the full cap, as the
+  author chose on 2026-12-03. The interface shows the budget in item 10.
+- **The roster file.** Version 4 may name a Club's budget in whole currency.
+  `pnpm sim:estimate` writes each Club's real payroll of the season, kept
+  between the floor and the cap, so a Club over the cap through injury relief
+  has its budget at the cap. The committed 2025-26 file has a mean budget of
+  94.8% of the cap.
+- **Measured.** Over eight generated leagues, the tenth Season ends at a league
+  payroll of 94.2%, a spread of 6.2 pp and a highest Club payroll of 104.0%,
+  inside their bands (`04-validation-targets.md`). They are reported until the
+  author decides to assert them, with the first Season's league payroll (85.2%,
+  85.8% before budgets) and the lowest Club payroll as a Season ends (68.7% in
+  one run, 70.2% before budgets), which budgets did not cause.

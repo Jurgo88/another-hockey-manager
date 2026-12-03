@@ -7,14 +7,14 @@ the application. Decisions are in ADR-020.
 
 ## Shape
 
-JSON, UTF-8. Version 3 (version 2 is the same without the farm and `service`,
-and version 1 also without `capUpperLimit` and `contract`; both are still
-read):
+JSON, UTF-8. Version 4 (version 3 is the same without `budget`, version 2
+also without the farm and `service`, and version 1 also without
+`capUpperLimit` and `contract`; all are still read):
 
 ```json
 {
   "format": "ahm-roster",
-  "formatVersion": 3,
+  "formatVersion": 4,
   "competitionId": "nhl",
   "capUpperLimit": 104000000,
   "clubs": [
@@ -65,13 +65,14 @@ read):
 | Field | Rule |
 | --- | --- |
 | `format` | Exactly `"ahm-roster"`. |
-| `formatVersion` | `3`, or `2` without the farm and service, or `1` also without contracts. A newer version is refused. |
+| `formatVersion` | `4`, or `3` without budgets, or `2` also without the farm and service, or `1` also without contracts. A newer version is refused. |
 | `competitionId` | The id of the Competition structure the Rosters are for, `"nhl"` for NHL 2026-27. |
 | `capUpperLimit` | Version 2, optional: the cap in whole currency the contracts' amounts are in. Required when any Player has a contract. |
 | `clubs` | Every Club of that structure, each once, in any order. |
 | Club `id` | A Club id of the structure. |
 | Club `code`, `name` | Non-empty text. A public build does not use real Club marks (ADR-003). |
 | `skaters`, `goalies` | The active Roster. A Club without a farm holds the NHL Roster alone, 16 forwards and 10 defencemen by natural position, which is the first of `positions`, and 3 Goalies; a Season completes it with a farm (ADR-036). |
+| Club `budget` | Version 4, optional (ADR-034): the most the Club pays in wages, in whole currency against `capUpperLimit`, which it needs. Kept between the floor and the cap when a league opens. A Club without one draws its budget as a generated league does. `pnpm sim:estimate` writes each Club's real payroll of the season. |
 | `farmSkaters`, `farmGoalies` | Version 3, optional: the Club's farm. A Club that has one holds 20 forwards, 10 defencemen and 4 Goalies across its active Roster and farm. |
 | Player `id` | Non-empty text, unique across the whole file. Kept as it is. |
 | `firstName`, `lastName` | Non-empty text. |

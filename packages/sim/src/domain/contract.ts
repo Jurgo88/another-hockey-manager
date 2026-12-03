@@ -39,6 +39,8 @@ export type ReSigningViolation =
   | { kind: 'termOutOfRange'; playerId: PlayerId; years: number; max: number }
   /** The re-signings add cap hit and leave the Club over the cap, at this payroll (ADR-031). */
   | { kind: 'overCap'; payroll: number }
+  /** They add cap hit and leave the Club over its budget, under the cap, at this payroll (ADR-034). */
+  | { kind: 'overBudget'; payroll: number; budget: number }
 
 /**
  * What a Club still pays for a contract it no longer holds (ADR-031): a buyout,
@@ -73,6 +75,8 @@ export type OfferViolation =
   | { kind: 'termOutOfRange'; playerId: PlayerId; years: number; max: number }
   | { kind: 'noRoom'; group: 'forward' | 'defence' | 'goalie'; offers: number; room: number }
   | { kind: 'overCap'; payroll: number }
+  /** They add cap hit and leave the Club over its budget, under the cap, at this payroll (ADR-034). */
+  | { kind: 'overBudget'; payroll: number; budget: number }
   /** With every offer taken, the Club could not dress a Lineup. */
   | { kind: 'cannotDress' }
 
@@ -157,6 +161,20 @@ export interface CapRules {
    * retained once is not retained again (ADR-033, CBA 50.5(e)).
    */
   retention: { maxShare: number; maxContracts: number }
+  /**
+   * How a Club without a declared budget draws one (ADR-034, #145): normally
+   * about `mean` with standard deviation `sd`, as shares of the cap, kept between
+   * `aboveFloor` over the floor and the cap. Optional: without it, every Club's
+   * limit is the cap.
+   */
+  budgets?: BudgetRule
+}
+
+/** How a Club's budget is drawn, as shares of the cap (ADR-034). */
+export interface BudgetRule {
+  mean: number
+  sd: number
+  aboveFloor: number
 }
 
 /** The length of an entry-level contract signed at `age`. */

@@ -329,6 +329,13 @@ until scouting (ADR-033 amendments). Every move is recorded as a transfer, and
 the movement targets are folded from the records, reported in the long run until
 the gate, with the share of rounds 3 and 4 who become regulars.
 
+Item 7 is done in #145: every Club has a budget, a share of the cap between the
+floor and the cap, which every move of the regular Season and between Seasons
+respects, refused as over the budget when it stays under the cap (ADR-034
+amendment). A generated league draws budgets from its seed; the 2025-26 roster
+file carries each Club's real payroll. The payroll targets are reported in the
+long run until the author decides to assert them.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

@@ -1,4 +1,4 @@
-import { farmOf, type Club, type Lineup, type Tactics } from '../domain/club.js'
+import { budgetOf, farmOf, type Club, type Lineup, type Tactics } from '../domain/club.js'
 import {
   gamesPerClub,
   type CompetitionStructure,
@@ -1045,7 +1045,8 @@ export function setRosterMoves(off: Offseason, clubId: ClubId, moves: RosterMove
       violations.push({ kind: 'cannotDress' })
     }
     const { before, after: payroll } = movesPayroll(off, club, moves)
-    if (!withinCap(payroll, before)) violations.push({ kind: 'overCap', payroll })
+    const broken = payrollViolation(payroll, before, budgetOf(club))
+    if (broken) violations.push(broken)
   }
   if (violations.length > 0) throw new InvalidMovesError(clubId, violations)
   return { ...off, moves: { ...off.moves, [clubId]: moves } }
@@ -1220,7 +1221,8 @@ export function offerViolations(
   }
   if (violations.length === 0) {
     const { before, after } = offersPayroll(off, club, offers)
-    if (!withinCap(after, before)) violations.push({ kind: 'overCap', payroll: after })
+    const broken = payrollViolation(after, before, budgetOf(club))
+    if (broken) violations.push(broken)
     // With every offer taken, the places left must still let it dress a Lineup.
     const agents = new Map(off.freeAgents.map((a) => [a.player.id, a.player]))
     const signed = withPlayers(
@@ -1315,7 +1317,7 @@ export function proposedOffers(off: Offseason, clubId: ClubId): Offer[] {
         years,
       }
       const { before, after } = offersPayroll(off, club, [...offers, offer])
-      if (!withinCap(after, before)) continue
+      if (!withinCap(after, before, budgetOf(club))) continue
       offers.push(offer)
       taken.add(agent.player.id)
       break
@@ -1739,11 +1741,13 @@ export function askOf(off: Offseason, playerId: PlayerId, years?: number): Contr
 
 /**
  * The assistant's re-signings for a Club (ADR-032): the best by level first,
- * each at his ask and the term he draws, while he fits under the cap with the
- * places still open at the minimum (ADR-031, #129). The same for every Club (D-04).
+ * each at his ask and the term he draws, while he fits under the cap and the
+ * Club's budget with the places still open at the minimum (ADR-031, ADR-034,
+ * #129). The same for every Club (D-04).
  */
 export function proposedReSignings(off: Offseason, clubId: ClubId): ReSigning[] {
   const kept: ReSigning[] = []
+  const budget = budgetOf(offseasonClub(off, clubId))
   const best = byExpectedLevel(expiringPlayers(off, clubId), (p) => p)
   for (const player of best) {
     // A Player outside the league's regulars is kept only while young (#130).
@@ -1752,7 +1756,7 @@ export function proposedReSignings(off: Offseason, clubId: ClubId): ReSigning[] 
     if (!regular && player.age > MARKET.reSign.youngUpTo) continue
     const trial = [...kept, { playerId: player.id, years: askOf(off, player.id).years }]
     const { before, after } = reSigningPayroll(off, clubId, trial)
-    if (withinCap(after, before)) kept.push(trial.at(-1)!)
+    if (withinCap(after, before, budget)) kept.push(trial.at(-1)!)
   }
   return kept
 }
@@ -1777,7 +1781,8 @@ export function reSigningViolations(
   }
   if (violations.length === 0) {
     const { before, after } = reSigningPayroll(off, clubId, reSignings)
-    if (!withinCap(after, before)) violations.push({ kind: 'overCap', payroll: after })
+    const broken = payrollViolation(after, before, budgetOf(offseasonClub(off, clubId)))
+    if (broken) violations.push(broken)
   }
   return violations
 }
@@ -1880,11 +1885,40 @@ function payrollAhead(rules: CapRules, players: readonly Player[], dead: number)
 const CAP_EPSILON = 1e-9
 
 /**
- * Whether a change of payroll stands under the cap (ADR-031): a Club may end
- * at or under it, and a Club already over it may make no change that adds.
+ * The limit a payroll stands above (ADR-031, ADR-034): the cap, or the Club's
+ * budget under it, or none.
  */
-const withinCap = (after: number, before: number) =>
-  after <= 1 + CAP_EPSILON || after <= before + CAP_EPSILON
+function limitBroken(payroll: number, budget: number): 'overCap' | 'overBudget' | null {
+  if (payroll > 1 + CAP_EPSILON) return 'overCap'
+  if (payroll > budget + CAP_EPSILON) return 'overBudget'
+  return null
+}
+
+/** Whether a change of payroll adds to it. */
+const adds = (after: number, before: number) => after > before + CAP_EPSILON
+
+/**
+ * Whether a change of payroll stands under the cap and the Club's budget: a
+ * Club may end at or under its limit, and a Club already over it may make no
+ * change that adds.
+ */
+const withinCap = (after: number, before: number, budget: number) =>
+  !adds(after, before) || limitBroken(after, budget) === null
+
+/** The rule a change of payroll breaks, named with the payroll it leaves, or none. */
+function payrollViolation(
+  after: number,
+  before: number,
+  budget: number,
+):
+  | { kind: 'overCap'; payroll: number }
+  | { kind: 'overBudget'; payroll: number; budget: number }
+  | null {
+  const broken = adds(after, before) ? limitBroken(after, budget) : null
+  if (broken === 'overCap') return { kind: 'overCap', payroll: after }
+  if (broken === 'overBudget') return { kind: 'overBudget', payroll: after, budget }
+  return null
+}
 
 /** A Club's payroll for the Season ahead after these re-signings, and before any. */
 function reSigningPayroll(off: Offseason, clubId: ClubId, reSignings: readonly ReSigning[]) {
@@ -1944,7 +1978,7 @@ function movesPayroll(off: Offseason, club: Club, moves: RosterMoves) {
 function affordableMoves(off: Offseason, club: Club, moves: RosterMoves): RosterMoves {
   const fits = (m: RosterMoves) => {
     const { before, after } = movesPayroll(off, club, m)
-    return withinCap(after, before)
+    return withinCap(after, before, budgetOf(club))
   }
   if (fits(moves)) return moves
   // The swaps come last: a release, and the call-up that takes his place.
@@ -2781,7 +2815,8 @@ function chargedThrough(state: SeasonState, day: number): SeasonState {
 /**
  * Whether a change to a Club on `day` stands under the cap as it is charged by
  * the day (ADR-031): what it has been charged, plus its payroll after the change
- * for the days left, stays under the cap, or the change adds nothing.
+ * for the days left, stays under the cap and the Club's budget (ADR-034), or
+ * the change adds nothing.
  */
 function fitsToday(state: SeasonState, club: Club, after: Club, day: number): boolean {
   const { first, last } = state.regularSeason
@@ -2790,7 +2825,7 @@ function fitsToday(state: SeasonState, club: Club, after: Club, day: number): bo
   const charged = chargedThrough(state, day - 1).capCharged[club.id] ?? 0
   const before = countedPayroll(state, club)
   const then = countedPayroll(state, after)
-  return charged + then * left <= 1 + CAP_EPSILON || then <= before + CAP_EPSILON
+  return !adds(then, before) || limitBroken(charged + then * left, budgetOf(club)) === null
 }
 
 /** A Player a Club holds, active or on its farm. */
@@ -2972,6 +3007,7 @@ function campWaivers(
         return withinCap(
           payrollAhead(capRules, [...players, player], dead),
           payrollAhead(capRules, players, dead),
+          budgetOf(club),
         )
       })
       if (!claimer) {
@@ -3916,16 +3952,18 @@ export function tradeViolations(
   for (const s of trade.sides) {
     const before = clubOf(state, s.clubId)
     const club = clubOf(after, s.clubId)
-    // Under the cap as charged by the day (ADR-031), dead money kept included.
+    // Under the cap and the budget as charged by the day (ADR-031, ADR-034),
+    // dead money kept included.
     const { first, last } = state.regularSeason
     const left = Math.max(0, last - Math.max(day, first) + 1) / (last - first + 1)
     const charged = chargedThrough(state, day - 1).capCharged[s.clubId] ?? 0
     const then = countedPayroll(after, club)
-    if (
-      charged + then * left > 1 + CAP_EPSILON &&
-      then > countedPayroll(state, before) + CAP_EPSILON
-    ) {
-      violations.push({ kind: 'overCap', clubId: s.clubId })
+    const broken = adds(then, countedPayroll(state, before))
+      ? limitBroken(charged + then * left, budgetOf(before))
+      : null
+    if (broken === 'overCap') violations.push({ kind: 'overCap', clubId: s.clubId })
+    if (broken === 'overBudget') {
+      violations.push({ kind: 'overBudget', clubId: s.clubId, budget: budgetOf(before) })
     }
   }
   return violations
@@ -3957,9 +3995,10 @@ export function offseasonTradeViolations(off: Offseason, trade: Trade): TradeVio
         deadCharge(o.deadMoney[s.clubId]),
       )
     const then = ahead(after)
-    if (then > 1 + CAP_EPSILON && then > ahead(off) + CAP_EPSILON) {
-      violations.push({ kind: 'overCap', clubId: s.clubId })
-    }
+    const budget = budgetOf(offseasonClub(off, s.clubId))
+    const broken = adds(then, ahead(off)) ? limitBroken(then, budget) : null
+    if (broken === 'overCap') violations.push({ kind: 'overCap', clubId: s.clubId })
+    if (broken === 'overBudget') violations.push({ kind: 'overBudget', clubId: s.clubId, budget })
   }
   return violations
 }

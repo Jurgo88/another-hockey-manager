@@ -91,3 +91,5 @@ export type MovesViolation =
   | { kind: 'cannotDress' }
   /** The moves add cap hit and leave the Club over the cap, at this payroll for the Season ahead (ADR-031). */
   | { kind: 'overCap'; payroll: number }
+  /** They add cap hit and leave the Club over its budget, under the cap, at this payroll (ADR-034). */
+  | { kind: 'overBudget'; payroll: number; budget: number }
