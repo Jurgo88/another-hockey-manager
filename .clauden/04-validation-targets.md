@@ -608,6 +608,22 @@ The standard deviation of points (16.1 ±3, above) is the measured guard on the
 same thing in results; Club strength guards it in the Rosters, where a run
 converges first.
 
+With budgets (ADR-034, #145) the payroll rows are reported in the long run, not
+yet asserted, as the author chose on 2026-12-03. Over the eight generated
+leagues, as a Season ends:
+
+| Row | Season 1 | Season 10 |
+| --- | --- | --- |
+| League payroll | 85.2% | 94.2% |
+| Standard deviation of Club payrolls | 11.4 pp | 6.2 pp |
+| Highest Club payroll | 107.6% | 104.0% |
+| Lowest Club payroll, mean of the runs | 64.2% | 78.2%, 68.7% in one run |
+
+Before budgets the first Season was 85.8% and the tenth 96.0%, 8.3 pp, 112.7%,
+with one run's lowest at 70.2%. The first Season is low because of how a
+generated league opens, and a Club can fall below the floor after the Season
+starts, when the floor no longer raises it. Budgets cause neither.
+
 ### Players move as in the real league
 
 | Target | Band | Source |
