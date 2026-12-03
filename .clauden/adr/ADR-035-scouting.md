@@ -103,3 +103,66 @@ AI Club omniscient.
   seen.
 - Good scouting finds Players whose public ask (ADR-030) is low for what they
   are, which is what makes it worth an assignment.
+
+## Amendment, 2026-12-03: each Club's view as built (#149)
+
+Item 8 is split in two. #149 builds the view, its state and observation. No
+decision reads the view yet, so a run is the same as before, result for result.
+8b moves every assistant decision over to the view.
+
+- **The estimate.** For every attribute and for `potential`, the estimate is
+  the true value plus z times the spread.
+  - z is a sum of four uniforms, scaled to a standard deviation of 1, so it is
+    bounded at ±√12. It comes from one stream per Club and Player (D-08), drawn
+    in a fixed order: the attributes first, then `potential`.
+  - The spread is one standard deviation, in attribute points.
+  - The estimate is kept unrounded and clamped to the scale.
+  - When a Player develops, the estimate moves with him at the same error.
+- **Narrowing.** These are starting values in `SCOUTING`, refitted with the long
+  run.
+  - c = 1 − (1 − c₀)·e^(−s/40), and the spread is 5·(1 − c).
+  - c₀ is the attribute's provenance confidence, 0.25 when there is none.
+    `potential` always starts from 0.25.
+  - The exponential is computed with + − × ÷ only, by halving and a series, so
+    that no platform's `exp` can move its last bit (D-01, #143).
+- **Observation, s.**
+  - Every league Fixture a Player plays, regular Season and playoffs, adds 1 to
+    every Club's observation of him. For his own Club it adds 3, not 1 + 3.
+  - Fixtures are counted once per Player, as decided above. His own Club is the
+    one he is with, for all of his Fixtures.
+  - A Player assignment adds 40. A class assignment adds 10 to each prospect in
+    the class.
+- **The floor on `potential`.** Under 23, the spread of `potential` never goes
+  below how far development can still move it. That is the shared draw's drift
+  of one Season, times the square root of the Seasons left before 23. For a
+  skater of 18 it is 4.0 points, above the 3.75 of an unscouted generated value.
+- **State.** `scouting` on the Season and the Offseason is plain JSON (ADR-014)
+  and is carried from Season to Season. It holds:
+  - each Player's league Fixtures in Seasons already ended, folded from their
+    totals (D-03). The Season under way is read from its own totals.
+  - each Club's non-zero observation by assignment.
+  - each Club's assignments in the scouting year.
+
+  When a scouting year opens, what is kept of Players who have left the league is
+  dropped. A Season stored before #149 starts with nothing observed.
+- **The scouting year.** A scouting year is an Offseason and the Season after
+  it, as the author chose on 2026-12-03.
+  - Every Club has 12 assignments in it.
+  - `addScoutingAssignments`, and its counterpart between Seasons, only add.
+    An assignment cannot be taken back, so a Manager cannot rotate assignments
+    to scout the whole league. What an assignment observes counts at once.
+  - Assigning the same Player or class again looks closer, and is allowed.
+  - Assignments past 12, on a Player not in the league, or on a class that is
+    not open come back as violations, as data. The class is open from the end
+    of a Season until the draft is made.
+- **The assistant's assignments.** They are the same for every Club (D-04).
+  - At the draft, a Club that has made no assignment that year gets 4 on the
+    class and 8 on the other Clubs' Players. Those Players are the ones it would
+    rank highest a Season ahead, by its own view.
+  - A career's first Season has no class to scout, so the assistant makes the 8
+    as the league opens, and the other 4 are lost.
+- **What is shown.** `scoutedRange` is the range centred on the estimate, one
+  spread each side. `observedRange` stays. The interface shows it in item 12.
+- **Cost.** A `Scout` computes a view when asked and keeps it, one Scout for
+  each day of a Season or step between Seasons. Three Seasons take the same
+  time as before.

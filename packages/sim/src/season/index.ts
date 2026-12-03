@@ -38,6 +38,22 @@ import {
 } from '../domain/player.js'
 import type { PlayoffFormat, PlayoffState } from '../domain/playoff.js'
 import { ACTIVE_SIZE, ROSTER_SHAPE, type RosterProvider } from '../domain/roster.js'
+import {
+  NO_SCOUTING,
+  type ScoutingAssignment,
+  type ScoutingState,
+  type ScoutingViolation,
+} from '../domain/scouting.js'
+import {
+  afterSeason as scoutedSeason,
+  assignmentViolations,
+  assistantAssignments,
+  assignmentsOf,
+  newYear as newScoutingYear,
+  Scout,
+  withAssignments,
+  type OpenClass,
+} from '../scout/index.js'
 import type { StandingsRow } from '../domain/standings.js'
 import {
   pickKey,
@@ -77,7 +93,7 @@ import {
   farmMoves,
   type FarmMove,
 } from '../farm/index.js'
-import { develop, expectedLevel } from '../develop/index.js'
+import { develop, expectedLevel, potentialDrift } from '../develop/index.js'
 import {
   applyMoves,
   draftOrder,
@@ -264,6 +280,12 @@ export interface SeasonState {
   transfers: readonly Transfer[]
   /** Clubs whose Manager makes and answers trades himself: the assistant trades none of their Players (ADR-033). */
   managedTrades: readonly ClubId[]
+  /**
+   * What each Club has observed, from which its view of every Player is
+   * recomputed (ADR-035, #149), carried from Season to Season. Nothing in the
+   * simulation reads a view yet.
+   */
+  scouting: ScoutingState
 }
 
 /**
@@ -365,6 +387,8 @@ export interface Offseason {
   pickOwners: Readonly<Record<string, ClubId>>
   /** The trades made between these Seasons, in order. */
   trades: readonly Trade[]
+  /** Scouting in the scouting year this Offseason opens (ADR-035): the Season ended folded in. */
+  scouting: ScoutingState
 }
 
 /** Offers that break the rules: the Manager has to change them. */
@@ -563,12 +587,21 @@ export async function startSeason(
     pickOwners: {},
     transfers: [],
     managedTrades: [],
+    scouting: NO_SCOUTING,
     affiliates: options.playFarm
       ? freshAffiliates(seed, structure, format.farm, 1, clubs, {})
       : null,
   }
-  // Every Club opens as an AI Manager would, through the call any Manager uses (D-04).
-  return clubs.reduce((state, club) => setLineup(state, club.id, buildNaiveLineup(club)), unset)
+  // Every Club opens as an AI Manager would, through the call any Manager uses (D-04):
+  // its Lineup, and the assistant's scouting for a first Season, which has no class to scout.
+  const lined = clubs.reduce(
+    (state, club) => setLineup(state, club.id, buildNaiveLineup(club)),
+    unset,
+  )
+  return {
+    ...lined,
+    scouting: assistantScouting(scoutOf(lined), lined.clubs, null, lined.scouting),
+  }
 }
 
 /**
@@ -621,7 +654,9 @@ export type UncontractedSeason = Omit<
   | 'pickOwners'
   | 'transfers'
   | 'managedTrades'
+  | 'scouting'
 > & {
+  scouting?: SeasonState['scouting']
   pickOwners?: SeasonState['pickOwners']
   transfers?: SeasonState['transfers']
   managedTrades?: SeasonState['managedTrades']
@@ -646,9 +681,11 @@ export type UncontractedSeason = Omit<
 /** A phase between Seasons as stored before contracts (#125). */
 export type UncontractedOffseason = Omit<
   Offseason,
-  'ended' | 'expiring' | 'reSignings' | 'deadMoney' | 'pickOwners' | 'trades'
+  'ended' | 'expiring' | 'reSignings' | 'deadMoney' | 'pickOwners' | 'trades' | 'scouting'
 > &
-  Partial<Pick<Offseason, 'expiring' | 'reSignings' | 'deadMoney' | 'pickOwners' | 'trades'>> & {
+  Partial<
+    Pick<Offseason, 'expiring' | 'reSignings' | 'deadMoney' | 'pickOwners' | 'trades' | 'scouting'>
+  > & {
     ended: UncontractedSeason
   }
 
@@ -673,7 +710,8 @@ export function contractedSeason(state: UncontractedSeason): SeasonState {
     state.farmRules.league !== undefined &&
     state.affiliates !== undefined &&
     state.pickOwners !== undefined &&
-    state.capRules.retention !== undefined
+    state.capRules.retention !== undefined &&
+    state.scouting !== undefined
   if (current && !unsigned(state.clubs) && !unserviced(state.clubs)) return state as SeasonState
   // Rules stored before #129 lack the floor, buyouts and the playoff regime,
   // and before #133 the buried allowance and the waivers.
@@ -715,6 +753,8 @@ export function contractedSeason(state: UncontractedSeason): SeasonState {
     pickOwners: state.pickOwners ?? {},
     transfers: state.transfers ?? [],
     managedTrades: state.managedTrades ?? [],
+    // Stored before scouting (#149): nothing observed yet.
+    scouting: state.scouting ?? NO_SCOUTING,
     clubs: (unsigned(farmed)
       ? openingContracts(capRules, farmed, createRng(state.seed).fork('contracts')).map((club) =>
           atFloor(capRules, club, 0),
@@ -798,6 +838,7 @@ export function contractedOffseason(off: UncontractedOffseason): Offseason {
     rosterMoves: off.rosterMoves ?? {},
     pickOwners: off.pickOwners ?? off.ended.pickOwners ?? {},
     trades: off.trades ?? [],
+    scouting: off.scouting ?? NO_SCOUTING,
   }
   const ended = contractedSeason(off.ended)
   if (!unsigned(off.clubs)) return { ...off, ...window, ended }
@@ -906,6 +947,14 @@ export function endSeason(state: SeasonState): Offseason {
     createRng(state.seed).fork(`lottery:y${year}`),
   )
   const size = Math.round(order.length * format.rounds * format.classSize)
+  // A scouting year opens with the Offseason (ADR-035): the Season's Fixtures are
+  // folded in, and what is kept of those who left the league is dropped.
+  const stays = new Set(
+    [...clubs.flatMap(contractedOf), ...grownProspects.map((p) => p.player)].map((p) => p.id),
+  )
+  const scouting = newScoutingYear(scoutedSeason(state.scouting, leagueFixtures(state)), (id) =>
+    stays.has(id),
+  )
   const off: Offseason = {
     phase: 'draft',
     ended: state,
@@ -930,6 +979,7 @@ export function endSeason(state: SeasonState): Offseason {
     rosterMoves: {},
     pickOwners: state.pickOwners,
     trades: [],
+    scouting,
   }
   // The assistant trades as the draft window opens, when this draft's picks can go (ADR-033).
   return withOffseasonTrades(off)
@@ -976,7 +1026,8 @@ export function draftClock(off: Offseason): { pick: number; round: number; clubI
 }
 
 /** Makes the next pick, which must be `clubId`'s, with a prospect still in the class. */
-export function makePick(off: Offseason, clubId: ClubId, playerId: PlayerId): Offseason {
+export function makePick(offseason: Offseason, clubId: ClubId, playerId: PlayerId): Offseason {
+  const off = scoutedForDraft(offseason)
   const clock = draftClock(off)
   if (!clock || clock.clubId !== clubId) throw new Error(`The next pick is not Club ${clubId}'s`)
   const player = off.draftClass.find((candidate) => candidate.id === playerId)
@@ -1002,7 +1053,8 @@ function ownersOf(off: Offseason): PickOwner {
   return (round, clubId) => off.pickOwners[pickKey({ year: off.year, round, clubId })] ?? clubId
 }
 
-function picksUntil(off: Offseason, stop: (clubId: ClubId) => boolean): Offseason {
+function picksUntil(offseason: Offseason, stop: (clubId: ClubId) => boolean): Offseason {
+  const off = scoutedForDraft(offseason)
   const { picks, prospects, available } = continuePicks(
     off.ended.draftFormat,
     off.year,
@@ -1675,6 +1727,8 @@ export function startNextSeason(offseason: Offseason): SeasonState {
     prospects: off.prospects,
     draft: off.picks,
     deadMoney: off.deadMoney,
+    // The scouting year goes on through the Season (ADR-035).
+    scouting: off.scouting,
     // Picks of the draft just held are used; those ahead stay with their owners.
     pickOwners: Object.fromEntries(
       Object.entries(off.pickOwners).filter(([key]) => Number(key.split(':')[0]) > year),
@@ -4314,4 +4368,194 @@ export function tradeMarketOf(state: SeasonState, day: number = nextDay(state)):
 function hasDuplicates(lineup: Lineup): boolean {
   const ids = dressed(lineup)
   return new Set(ids).size !== ids.length
+}
+
+// ---------------------------------------------------------------------------
+// Scouting (ADR-035, #149)
+
+/** Assignments that break the rules: the Manager has to change them. */
+export class InvalidScoutingError extends Error {
+  constructor(
+    readonly clubId: ClubId,
+    readonly violations: readonly ScoutingViolation[],
+  ) {
+    super(`Scouting assignments of Club ${clubId} break ${violations.length} rule(s)`)
+    this.name = 'InvalidScoutingError'
+  }
+}
+
+/** One Scout for each day of a Season or step between Seasons: its views are computed once, when asked. */
+const scouts = new WeakMap<object, Scout>()
+
+/**
+ * League Fixtures each Player has played in a Season, regular Season and
+ * playoffs, folded from its totals (D-03).
+ */
+function leagueFixtures(state: SeasonState): Record<PlayerId, number> {
+  const played: Record<PlayerId, number> = {}
+  const add = (lines: Readonly<Record<PlayerId, { gamesPlayed: number }>>) => {
+    for (const [id, line] of Object.entries(lines))
+      played[id] = (played[id] ?? 0) + line.gamesPlayed
+  }
+  for (const totals of [state.totals.regular, state.totals.playoffs]) {
+    add(totals.skaters)
+    add(totals.goalies)
+  }
+  return played
+}
+
+/** Every Club's view of every Player on a day of a Season (ADR-035). */
+export function scoutOf(state: SeasonState): Scout {
+  const known = scouts.get(state)
+  if (known) return known
+  const now = leagueFixtures(state)
+  const scout = new Scout({
+    seed: state.seed,
+    scouting: state.scouting,
+    gamesNow: (id) => now[id] ?? 0,
+    drift: potentialDrift,
+  })
+  scouts.set(state, scout)
+  return scout
+}
+
+/** Every Club's view of every Player between Seasons, the Season ended folded in (ADR-035). */
+export function offseasonScoutOf(off: Offseason): Scout {
+  const known = scouts.get(off)
+  if (known) return known
+  const scout = new Scout({
+    seed: off.ended.seed,
+    scouting: off.scouting,
+    gamesNow: () => 0,
+    drift: potentialDrift,
+  })
+  scouts.set(off, scout)
+  return scout
+}
+
+/** The draft class open to scout: the whole class, before the draft is made. */
+function openClassOf(off: Offseason): OpenClass | null {
+  if (off.phase !== 'draft' || off.draftClass.length === 0) return null
+  return { year: off.year, playerIds: off.draftClass.map((player) => player.id) }
+}
+
+/**
+ * Scouting with the assistant's assignments for every Club that has made none
+ * this year (ADR-035): on the open class, if any, and on the other Clubs'
+ * Players it would rank highest a Season ahead, as it sees them. The same for
+ * every Club (D-04). A Club's view depends only on what it observed, so every
+ * Club ranks from the same `scout`.
+ */
+function assistantScouting(
+  scout: Scout,
+  clubs: readonly Club[],
+  open: OpenClass | null,
+  scouting: ScoutingState,
+): ScoutingState {
+  return clubs.reduce((sofar, club) => {
+    if (assignmentsOf(sofar, club.id).length > 0) return sofar
+    const others = clubs
+      .filter((other) => other.id !== club.id)
+      .flatMap(contractedOf)
+      .map((player) => scout.seen(club.id, player))
+    const ranked = byExpectedLevel(others, (player) => player).map((player) => player.id)
+    return withAssignments(sofar, club.id, assistantAssignments(open, ranked), open)
+  }, scouting)
+}
+
+/** The Offseason as its draft begins: the assistant's scouting made for every Club that made none. */
+function scoutedForDraft(off: Offseason): Offseason {
+  const open = openClassOf(off)
+  if (!open || off.clubs.every((club) => assignmentsOf(off.scouting, club.id).length > 0)) {
+    return off
+  }
+  return {
+    ...off,
+    scouting: assistantScouting(offseasonScoutOf(off), off.clubs, open, off.scouting),
+  }
+}
+
+/** Whether a Player is in the league on a day of a Season: held by a Club, on waivers, a prospect or in the minors. */
+function seasonKnows(state: SeasonState): (playerId: PlayerId) => boolean {
+  const ids = new Set(
+    [
+      ...clubsHolding(state).flatMap(contractedOf),
+      ...state.prospects.map((prospect) => prospect.player),
+      ...Object.values(state.affiliates?.minorLeague ?? {}).flat(),
+    ].map((player) => player.id),
+  )
+  return (id) => ids.has(id)
+}
+
+/** Whether a Player is in the league between Seasons: held, a prospect, in the class or a free agent. */
+function offseasonKnows(off: Offseason): (playerId: PlayerId) => boolean {
+  const ids = new Set(
+    [
+      ...off.clubs.flatMap(contractedOf),
+      ...off.prospects.map((prospect) => prospect.player),
+      ...off.undrafted,
+      ...off.draftClass,
+      ...off.freeAgents.map((agent) => agent.player),
+    ].map((player) => player.id),
+  )
+  return (id) => ids.has(id)
+}
+
+function requireClub(clubs: readonly Club[], clubId: ClubId): void {
+  if (!clubs.some((club) => club.id === clubId)) throw new Error(`No Club ${clubId} in the league`)
+}
+
+/** The rules a Club's new scouting assignments break on a day of a Season (ADR-035): no class is open. */
+export function scoutingViolations(
+  state: SeasonState,
+  clubId: ClubId,
+  assignments: readonly ScoutingAssignment[],
+): ScoutingViolation[] {
+  requireClub(state.clubs, clubId)
+  return assignmentViolations(state.scouting, clubId, assignments, seasonKnows(state), null)
+}
+
+/**
+ * Makes a Club's scouting assignments on a day of a Season, for any Manager
+ * (D-04). They add to those made this scouting year and cannot be taken back;
+ * what they observe counts at once.
+ */
+export function addScoutingAssignments(
+  state: SeasonState,
+  clubId: ClubId,
+  assignments: readonly ScoutingAssignment[],
+): SeasonState {
+  const violations = scoutingViolations(state, clubId, assignments)
+  if (violations.length > 0) throw new InvalidScoutingError(clubId, violations)
+  return { ...state, scouting: withAssignments(state.scouting, clubId, assignments, null) }
+}
+
+/** The rules a Club's new scouting assignments break between Seasons (ADR-035). */
+export function offseasonScoutingViolations(
+  off: Offseason,
+  clubId: ClubId,
+  assignments: readonly ScoutingAssignment[],
+): ScoutingViolation[] {
+  requireClub(off.clubs, clubId)
+  return assignmentViolations(
+    off.scouting,
+    clubId,
+    assignments,
+    offseasonKnows(off),
+    openClassOf(off),
+  )
+}
+
+/**
+ * Makes a Club's scouting assignments between Seasons, for any Manager
+ * (D-04): on Players, or on the class while the draft is not yet made.
+ */
+export function addOffseasonScoutingAssignments(
+  off: Offseason,
+  clubId: ClubId,
+  assignments: readonly ScoutingAssignment[],
+): Offseason {
+  const violations = offseasonScoutingViolations(off, clubId, assignments)
+  if (violations.length > 0) throw new InvalidScoutingError(clubId, violations)
+  return { ...off, scouting: withAssignments(off.scouting, clubId, assignments, openClassOf(off)) }
 }
