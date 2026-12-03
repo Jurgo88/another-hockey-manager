@@ -48,18 +48,17 @@ describe('contracts over ten Seasons', () => {
 
 /**
  * Payrolls as a Season ends, with budgets (ADR-034, #145), against the Phase 3
- * gate (04-validation-targets.md): the mean over the eight runs. The author
- * chose on 2026-12-03 to report them first and decide on asserting them once
- * the figures are known.
+ * gate (04-validation-targets.md): the mean over the eight runs. On
+ * 2026-12-03 the author chose to assert the league payroll of Season 10 and
+ * its spread (#147) and to keep reporting the rest.
  */
-const BUDGETS = 'reported with budgets (#145) until the author decides to assert them'
-
 const REPORTED = {
-  'League payroll as a share of the cap, Season 1: 95% ±3 pp': BUDGETS,
-  'League payroll as a share of the cap, Season 10: 95% ±3 pp': BUDGETS,
-  'Standard deviation of Club payrolls against the cap, Season 10: 8 pp ±3 pp': BUDGETS,
-  'Highest Club payroll, Season 10: 109% ±5 pp of the cap': BUDGETS,
-  'Lowest Club payroll, Season 10: at or above the floor, 73.9%': BUDGETS,
+  'League payroll as a share of the cap, Season 1: 95% ±3 pp':
+    'a generated league opens low; calibration in item 9',
+  'Highest Club payroll, Season 10: 109% ±5 pp of the cap':
+    'at the edge of its band with budgets (104.0%); reported',
+  'Lowest Club payroll, Season 10: at or above the floor, 73.9%':
+    'a Club falls below the floor within a Season; calibration in item 9',
 }
 
 describe('payrolls over ten Seasons, eight generated runs', async () => {
