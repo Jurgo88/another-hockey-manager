@@ -364,9 +364,12 @@ export function withoutInjured(club: Club, lineup: Lineup, out: ReadonlySet<Play
   ]
   const goalieIds = [lineup.starter, lineup.backup, ...club.goalies.map((g) => g.id)]
   const healthyGoalies = [...new Set(goalieIds)].filter((id) => !out.has(id))
+  const starter = healthyGoalies[0] ?? lineup.starter
+  // With one fit Goalie left, the injured one stays dressed as his backup:
+  // never the starter twice.
   const goalies = {
-    starter: healthyGoalies[0] ?? lineup.starter,
-    backup: healthyGoalies[1] ?? lineup.backup,
+    starter,
+    backup: healthyGoalies[1] ?? (lineup.backup !== starter ? lineup.backup : lineup.starter),
   }
   if (!dressed(lineup).some((id) => out.has(id))) return { ...lineup, ...goalies }
 

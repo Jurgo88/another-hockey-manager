@@ -168,12 +168,20 @@ describe('assistantLineup', () => {
     expect(assistantLineup(state, clubId(), poor.tactics).lines).toEqual(lineup.lines)
   })
 
-  it('leaves out everyone who is hurt', () => {
+  it('leaves out everyone who is hurt, but a Goalie it has nobody to replace with (#152)', () => {
     const lineup = start.lineups[clubId()]!
     const out = [lineup.lines[0].leftWing, lineup.pairings[0].leftDefence, lineup.starter]
     const state = { ...start, absent: Object.fromEntries(out.map((id) => [id, 4])) }
-    const picked = JSON.stringify(assistantLineup(state, clubId(), lineup.tactics))
-    for (const id of out) expect(picked).not.toContain(id)
+    const picked = assistantLineup(state, clubId(), lineup.tactics)
+    const skaters = JSON.stringify({ ...picked, starter: null, backup: null })
+    for (const id of out.slice(0, 2)) expect(skaters).not.toContain(id)
+    // Its other Goalie starts; with no third fit, the injured one stays the backup.
+    const fit = club().goalies.filter((g) => !out.includes(g.id))
+    expect(picked.starter).not.toBe(lineup.starter)
+    expect(picked.starter).not.toBe(picked.backup)
+    expect(picked.backup).toBe(
+      fit.length > 1 ? fit.find((g) => g.id !== picked.starter)!.id : lineup.starter,
+    )
   })
 
   it('still gives a Lineup that can be saved when a position runs out', () => {
