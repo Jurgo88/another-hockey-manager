@@ -100,6 +100,24 @@ export default tseslint.config(
   },
 
   {
+    // A scout reads Players and draws from its own streams, nothing else (ADR-035).
+    files: ['packages/sim/src/scout/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['../*', '!../domain', '!../domain/**', '!../rng', '!../rng/**'],
+              message: 'src/scout may import from src/domain and src/rng only (ADR-035).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     // Repo-root tooling config, plain Node ESM, not part of any tsconfig.
     files: ['eslint.config.js'],
     ...tseslint.configs.disableTypeChecked,

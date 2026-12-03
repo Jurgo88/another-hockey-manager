@@ -88,6 +88,20 @@ export const YOUNG_DEVELOPMENT_NOISE = 5
  */
 export const POTENTIAL_DRIFT = 1.5
 
+/**
+ * How far a Player's `potential` can still move by development (ADR-028), in
+ * points, as one standard deviation: the drift a Season gives it, over the
+ * Seasons left before it settles. Zero from `POTENTIAL_SETTLES_AT`. A scout's
+ * spread on `potential` never goes below it (ADR-035).
+ */
+export function potentialDrift(player: Player): number {
+  const seasons = POTENTIAL_SETTLES_AT - player.age
+  if (seasons <= 0) return 0
+  const spread = isSkater(player) ? SKATER_ATTRIBUTE_SPREAD : GOALIE_ATTRIBUTE_SPREAD
+  const perSeason = PLAYER_DEVELOPMENT_NOISE * YOUNG_DEVELOPMENT_NOISE * spread * POTENTIAL_DRIFT
+  return perSeason * Math.sqrt(seasons)
+}
+
 /** What a Season of modelled development costs an attribute in confidence (D-11). */
 export const CONFIDENCE_LOSS_PER_SEASON = 0.1
 
