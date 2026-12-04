@@ -132,7 +132,7 @@ export function playoffChance(margin: number, fixturesLeft: number): number {
 
 /** Valuation over a context, with what it reads cached. */
 export class TradeMarket {
-  private readonly levels: Record<PositionGroup, number[]>
+  private readonly levels = new Map<string, Record<PositionGroup, number[]>>()
   private readonly paths = new Map<string, number[]>()
   private readonly holders = new Map<PlayerId, Club>()
   private readonly prospectOf = new Map<PlayerId, Prospect>()
@@ -144,22 +144,36 @@ export class TradeMarket {
     for (const pick of ctx.picks) {
       if (!this.picks.has(pickKey(pick.ref))) this.picks.set(pickKey(pick.ref), pick)
     }
-    this.levels = { forward: [], defence: [], goalie: [] }
     for (const club of ctx.clubs) {
-      for (const player of contractedOf(club)) {
-        this.levels[positionGroup(player)].push(playerLevel(player))
-        this.holders.set(player.id, club)
-      }
-    }
-    for (const group of ['forward', 'defence', 'goalie'] as const) {
-      this.levels[group].sort((a, b) => b - a)
+      for (const player of contractedOf(club)) this.holders.set(player.id, club)
     }
     for (const prospect of ctx.prospects) this.prospectOf.set(prospect.player.id, prospect)
   }
 
-  /** The fair price of a level at a group, by where it would stand in the league. */
-  fair(group: PositionGroup, level: number): number {
-    const sorted = this.levels[group]
+  /**
+   * The league's levels by group as a Club sees them, best first (#154): the
+   * league's talent as the Club knows it, never as it is.
+   */
+  private levelsFor(clubId: ClubId): Record<PositionGroup, number[]> {
+    const key = this.ctx.viewKey(clubId)
+    const known = this.levels.get(key)
+    if (known) return known
+    const levels: Record<PositionGroup, number[]> = { forward: [], defence: [], goalie: [] }
+    for (const club of this.ctx.clubs) {
+      for (const player of contractedOf(club)) {
+        levels[positionGroup(player)].push(playerLevel(this.ctx.view(clubId, player)))
+      }
+    }
+    for (const group of ['forward', 'defence', 'goalie'] as const) {
+      levels[group].sort((a, b) => b - a)
+    }
+    this.levels.set(key, levels)
+    return levels
+  }
+
+  /** The fair price of a level at a group, by where it would stand in the league as a Club sees it. */
+  fair(clubId: ClubId, group: PositionGroup, level: number): number {
+    const sorted = this.levelsFor(clubId)[group]
     let lo = 0
     let hi = sorted.length
     while (lo < hi) {
@@ -254,7 +268,7 @@ export class TradeMarket {
     let value = 0
     for (let s = 0; s < years; s++) {
       const weight = s === 0 ? nowWeight : discounted(s)
-      value += weight * (this.fair(group, path[s]!) - capHit)
+      value += weight * (this.fair(clubId, group, path[s]!) - capHit)
     }
     // A better Lineup is worth what it adds to the race: nothing to a Club out of it.
     const race = this.ctx.chance(clubId) * (this.ctx.now + TRADE.playoffs)
@@ -262,21 +276,26 @@ export class TradeMarket {
   }
 
   /** Seasons of a young Player on an entry-level price, from `delay` Seasons ahead, at a peak level. */
-  private controlled(group: PositionGroup, peak: number, delay: number): number {
-    const surplus = Math.max(0, this.fair(group, peak) - this.ctx.rules.entryLevel.capHit)
+  private controlled(clubId: ClubId, group: PositionGroup, peak: number, delay: number): number {
+    const surplus = Math.max(0, this.fair(clubId, group, peak) - this.ctx.rules.entryLevel.capHit)
     let value = 0
     for (let k = 0; k < TRADE.controlled; k++) value += discounted(delay + k) * surplus
     return value
   }
 
   /** What a pick is worth: the level its place in the class is expected to reach, played cheaply later. */
-  pickValue(pick: TradablePick): number {
-    return this.memo(`k:${pickKey(pick.ref)}:${pick.place}`, () => {
+  pickValue(clubId: ClubId, pick: TradablePick): number {
+    return this.memo(`k:${this.ctx.viewKey(clubId)}:${pickKey(pick.ref)}:${pick.place}`, () => {
       const z =
         onLadder(DRAFT_CLASS.level, pick.place) +
         TRADE.reach * onLadder(DRAFT_CLASS.room, pick.place)
       const peak = fillLevel('forward') + z * groupSpread('forward')
-      return this.controlled('forward', peak, pick.ref.year - this.ctx.year + TRADE.pickDelay)
+      return this.controlled(
+        clubId,
+        'forward',
+        peak,
+        pick.ref.year - this.ctx.year + TRADE.pickDelay,
+      )
     })
   }
 
@@ -284,7 +303,7 @@ export class TradeMarket {
   prospectValue(clubId: ClubId, player: Player): number {
     return this.memo(`r:${clubId}:${player.id}`, () => {
       const path = this.path(clubId, player, TRADE.pickDelay + 1)
-      return this.controlled(positionGroup(player), path.at(-1)!, TRADE.pickDelay)
+      return this.controlled(clubId, positionGroup(player), path.at(-1)!, TRADE.pickDelay)
     })
   }
 
@@ -305,7 +324,7 @@ export class TradeMarket {
     }
     for (const id of side.prospects)
       value += this.prospectValue(clubId, this.prospectOf.get(id)!.player)
-    for (const ref of side.picks) value += this.pickValue(this.pick(ref))
+    for (const ref of side.picks) value += this.pickValue(clubId, this.pick(ref))
     return value
   }
 
@@ -324,7 +343,7 @@ export class TradeMarket {
     }
     for (const id of side.prospects)
       value += this.prospectValue(clubId, this.prospectOf.get(id)!.player)
-    for (const ref of side.picks) value += this.pickValue(this.pick(ref))
+    for (const ref of side.picks) value += this.pickValue(clubId, this.pick(ref))
     return value
   }
 
