@@ -233,3 +233,16 @@ the same as before, result for result. This was checked.
   | a starter out-saves the rest, tenth Season | 0.0065 ±0.005 | 0.0094 | 0.0122 |
 
   On the roster file, leaving in the middle third (0.101) is reported as well.
+
+## Amendment, 2026-12-04: the range, and the trade price (#154)
+
+- **The range shows 1.25 spreads each side**, not one. The Phase 3 gate asks
+  that the truth lie inside it for at least 80% of the attributes, whatever the
+  confidence. At one spread it was 76% for a Player nobody had watched and 78%
+  after 20 Fixtures. At 1.25 it is about 85%. The author chose this on
+  2026-12-04. No decision reads the range, so no run changes.
+- **The trade price ranks a level against the league as the deciding Club sees
+  it.** 8b left it ranking each estimate against the league's true levels, so a
+  Club knew the real spread of the league's talent. The gate's invariance
+  assertion caught it. Now `fair` reads the Club's view of every Player under
+  contract, and so does the value of a pick. The run time is unchanged.

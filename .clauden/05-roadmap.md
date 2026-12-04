@@ -346,6 +346,19 @@ free agent's own choice read the truth. The leaving, first-round draft and
 starters' save-gap rows it moved in the long run, and the back-to-back rows of the first Seasons, are
 reported with their numbers until item 9 and #109 (ADR-035 amendment).
 
+Item 9 is split, as the author chose on 2026-12-04:
+- 9a is the gate as measurement.
+- 9b to 9e calibrate by mechanism: money, the market and leaving, the draft,
+  and the tenth Season.
+- Then the gate asserts every row.
+
+9a is done in #154. Every Phase 3 gate row is read and reported, and the
+baseline is in `04-validation-targets.md`. "Scouting is honest" is asserted:
+- the range widened to 1.25 spreads;
+- the trade price no longer reads the league's true levels.
+
+#109 (fatigue) and the fractional `**` of the engine (D-01) come after item 9.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

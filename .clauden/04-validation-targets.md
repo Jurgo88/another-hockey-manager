@@ -661,6 +661,42 @@ measurements of the league.
 | Two Clubs that have scouted a Player differently see different estimates. |
 | No assistant decision changes when the true attributes of a Player change and every Club's estimate is held fixed (ADR-035). |
 
+All five are asserted in `test/scout.test.ts` (#154). The range shows 1.25
+spreads each side, as the author chose on 2026-12-04. At one spread the truth
+fell inside it for 76% of the attributes of a Player nobody had watched. The
+fifth assertion holds every estimate fixed and moves Players' true attributes
+far enough to change the league's talent as well. It caught the trade price
+ranking a level against the league's true levels; that price now ranks it
+against the league as the deciding Club sees it.
+
+### The gate as measured (#154)
+
+Every row of the gate is read by `test/support/gate3.ts` and reported until
+calibration (items 9b to 9e) brings it into its band. Before calibration:
+
+| Row | Band | Eight generated leagues | 2025-26 roster file |
+| --- | --- | --- | --- |
+| Longest run in the top 8, worst run | at most 9 | 10 | 8 |
+| Clubs that finished first, fewest in a run | at least 5 | 5 | 8 |
+| Standard deviation of points, Season 10 | 16.1 ±3 | 15.0 | 17.2 |
+| Forwards, top / middle / bottom third, Season 1 | 6.73 / 3.17 / 1.61% ±20% | 5.27 / 2.58 / 2.17% | 5.64 / 2.87 / 2.32% |
+| Defencemen, top / middle / bottom third, Season 1 | 6.82 / 3.61 / 1.63% ±20% | 5.79 / 2.58 / 1.99% | 5.75 / 2.91 / 2.53% |
+| Goalies, top / middle / bottom third, Season 1 | 6.52 / 3.16 / 2.50% ±20% | 4.01 / 3.53 / 2.51% | 5.05 / 4.05 / 2.58% |
+| Season 10 against Season 1, the nine thirds | ±15% | -2.7% to +21.4% | -33.5% to +6.7% |
+| Regulars at the minimum, Seasons 1 and 10 | 9% ±5 pp | 11.5%, 13.6% | 10.9%, 12.9% |
+| Highest cap hit | at most 20% | 9.5% | 14.3% |
+| Club strength SD, Season 10 against Season 1 | ±20% | ×0.63 | ×0.70 |
+| Term at signing, top / middle / bottom third | 4.8 / 2.7 / 1.8 ±1 | 4.51 / 2.81 / 1.60 | 4.58 / 2.88 / 1.63 |
+| Restricted regulars re-signed | 70% ±10 pp | 61.0% | 58.1% |
+| Unrestricted regulars re-signed | 47% ±10 pp | 46.2% | 42.4% |
+
+A third of role is read as #122 measured it: regulars with 20 or more Fixtures,
+Skaters by ice time per Fixture, Goalies by Fixtures, with their cap hits as the
+Season ends. A contract signed between Seasons is one a Player did not hold as
+the Season before ended, or that replaced one in its last Season. Club strength
+is the mean level of a Club's 12 best forwards, 6 best defencemen and best
+Goalie as the Season ends.
+
 ## Tier 3 - Tactics are not placebos
 
 Each dial must have a measurable, directionally correct effect. Method: hold
