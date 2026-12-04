@@ -139,27 +139,140 @@ const groupOf = (entry: RosterEntry) =>
 export function leavingRows(records: readonly SeasonRecord[]): LeavingRow[] {
   return records.slice(0, -1).flatMap((record, i) => {
     const gone = new Map(records[i + 1]!.departures.map((d) => [d.playerId, d.reason]))
-    const regulars = record.roster.filter(
-      (entry) => fixturesOf(record, entry.playerId) >= LEAVING_MIN_FIXTURES,
-    )
-    return (['forward', 'defence', 'goalie'] as const).flatMap((group) => {
-      const ranked = regulars
-        .filter((entry) => groupOf(entry) === group)
-        .map((entry) => {
-          const fixtures = fixturesOf(record, entry.playerId)
-          const skater = record.totals.regular.skaters[entry.playerId]
-          return { entry, score: skater ? skater.iceTimeSeconds / fixtures : fixtures }
-        })
-        .sort((a, b) => b.score - a.score || (a.entry.playerId < b.entry.playerId ? -1 : 1))
-      return ranked.map(({ entry }, rank) => ({
-        playerId: entry.playerId,
-        year: record.year,
-        age: entry.age,
-        third: Math.min(2, Math.floor((rank / ranked.length) * 3)) as 0 | 1 | 2,
-        reason: gone.get(entry.playerId) ?? null,
-      }))
+    return roleThirds(record).map(({ entry, third }) => ({
+      playerId: entry.playerId,
+      year: record.year,
+      age: entry.age,
+      third,
+      reason: gone.get(entry.playerId) ?? null,
+    }))
+  })
+}
+
+export type Group = 'forward' | 'defence' | 'goalie'
+
+/** A regular with his role in a Season: his third of his group, 0 the top. */
+export interface RoleThird {
+  entry: RosterEntry
+  group: Group
+  third: 0 | 1 | 2
+}
+
+/**
+ * A Season's regulars, 20 or more Fixtures, each with his third of role in his
+ * group across the league: Skaters ranked by ice time per Fixture, Goalies by
+ * Fixtures, as measured (ADR-027, #122). Forwards first, then defence, Goalies.
+ */
+export function roleThirds(record: SeasonRecord): RoleThird[] {
+  const regulars = record.roster.filter(
+    (entry) => fixturesOf(record, entry.playerId) >= LEAVING_MIN_FIXTURES,
+  )
+  return (['forward', 'defence', 'goalie'] as const).flatMap((group) => {
+    const ranked = regulars
+      .filter((entry) => groupOf(entry) === group)
+      .map((entry) => {
+        const fixtures = fixturesOf(record, entry.playerId)
+        const skater = record.totals.regular.skaters[entry.playerId]
+        return { entry, score: skater ? skater.iceTimeSeconds / fixtures : fixtures }
+      })
+      .sort((a, b) => b.score - a.score || (a.entry.playerId < b.entry.playerId ? -1 : 1))
+    return ranked.map(({ entry }, rank) => ({
+      entry,
+      group,
+      third: Math.min(2, Math.floor((rank / ranked.length) * 3)) as 0 | 1 | 2,
+    }))
+  })
+}
+
+/**
+ * The mean cap share of each third of role in each group, among a Season's
+ * regulars with a contract as it ended (Phase 3 gate, ADR-030).
+ */
+export function shareByThird(
+  record: SeasonRecord,
+  contracts: readonly RosterContract[],
+): Record<Group, [number, number, number]> {
+  const capHit = new Map(contracts.map((entry) => [entry.playerId, entry.contract?.capHit]))
+  const sums: Record<Group, { sum: number; count: number }[]> = {
+    forward: [0, 1, 2].map(() => ({ sum: 0, count: 0 })),
+    defence: [0, 1, 2].map(() => ({ sum: 0, count: 0 })),
+    goalie: [0, 1, 2].map(() => ({ sum: 0, count: 0 })),
+  }
+  for (const { entry, group, third } of roleThirds(record)) {
+    const hit = capHit.get(entry.playerId)
+    if (hit === undefined) continue
+    sums[group][third]!.sum += hit
+    sums[group][third]!.count++
+  }
+  const means = (group: Group) =>
+    sums[group].map(({ sum, count }) => (count > 0 ? sum / count : 0)) as [number, number, number]
+  return { forward: means('forward'), defence: means('defence'), goalie: means('goalie') }
+}
+
+/** The share of a Season's regulars paid the league minimum, within `tolerance` of the cap. */
+export function atMinimumShare(
+  record: SeasonRecord,
+  contracts: readonly RosterContract[],
+  minimum: number,
+  tolerance = 1e-9,
+): number {
+  const capHit = new Map(contracts.map((entry) => [entry.playerId, entry.contract?.capHit]))
+  const regulars = roleThirds(record).filter(
+    ({ entry }) => capHit.get(entry.playerId) !== undefined,
+  )
+  const low = regulars.filter(({ entry }) => capHit.get(entry.playerId)! <= minimum + tolerance)
+  return low.length / regulars.length
+}
+
+/**
+ * The term of each standard contract signed between two Seasons, by the
+ * Player's third of role in the Season before (Phase 3 gate, #127): a contract
+ * is new when he held none as that Season ended, or one in its last Season, or
+ * one with another cap hit. Its term is its Seasons as the next Season ends,
+ * that one included.
+ */
+export function signingTerms(
+  records: readonly SeasonRecord[],
+  contracts: readonly (readonly RosterContract[])[],
+): { third: 0 | 1 | 2; term: number }[] {
+  return records.slice(0, -1).flatMap((record, i) => {
+    const before = new Map(contracts[i]!.map((entry) => [entry.playerId, entry.contract]))
+    const thirds = new Map(roleThirds(record).map((role) => [role.entry.playerId, role.third]))
+    return contracts[i + 1]!.flatMap(({ playerId, contract }) => {
+      const third = thirds.get(playerId)
+      if (third === undefined || !contract || contract.kind !== 'standard') return []
+      const old = before.get(playerId)
+      const fresh = !old || old.years === 1 || old.capHit !== contract.capHit
+      return fresh ? [{ third, term: contract.years }] : []
     })
   })
+}
+
+/**
+ * Each Club's strength as a Season ended: the mean level of the Lineup the
+ * assistant would dress from everyone it holds, its 12 best forwards, 6 best
+ * defencemen and best Goalie by level (Phase 3 gate).
+ */
+export function lineupStrengths(record: SeasonRecord): Map<ClubId, number> {
+  const byClub = new Map<ClubId, RosterEntry[]>()
+  for (const entry of record.roster)
+    byClub.set(entry.clubId, [...(byClub.get(entry.clubId) ?? []), entry])
+  const best = (entries: readonly RosterEntry[], group: Group, n: number) =>
+    entries
+      .filter((entry) => groupOf(entry) === group)
+      .map((entry) => entry.level)
+      .sort((a, b) => b - a)
+      .slice(0, n)
+  return new Map(
+    [...byClub].map(([clubId, entries]) => {
+      const levels = [
+        ...best(entries, 'forward', 12),
+        ...best(entries, 'defence', 6),
+        ...best(entries, 'goalie', 1),
+      ]
+      return [clubId, levels.reduce((sum, level) => sum + level, 0) / levels.length] as const
+    }),
+  )
 }
 
 /** The share of rows whose Player left. */

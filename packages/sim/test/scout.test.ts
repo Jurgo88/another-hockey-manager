@@ -1,11 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   GOALIE_ATTRIBUTE_KEYS,
   SKATER_ATTRIBUTE_KEYS,
   type GoalieAttributes,
   type SkaterAttributes,
 } from '../src/domain/attributes.js'
-import type { Goalie, Skater } from '../src/domain/player.js'
+import { playerLevel, type Goalie, type Player, type Skater } from '../src/domain/player.js'
 import { uniformProvenance } from '../src/domain/provenance.js'
 import { NO_SCOUTING, type ScoutingState } from '../src/domain/scouting.js'
 import { potentialDrift } from '../src/develop/index.js'
@@ -22,26 +22,33 @@ import {
   SCOUTING,
   spreadAt,
   withAssignments,
+  type PlayerView,
   type ScoutInput,
 } from '../src/scout/index.js'
 import {
   addOffseasonScoutingAssignments,
   addScoutingAssignments,
+  assistantLineup,
   advanceDay,
   contractedSeason,
   endSeason,
   InvalidScoutingError,
   isSeasonOver,
   offseasonScoutingViolations,
+  proposedMoves,
+  proposedReSignings,
   runDraft,
+  runReSigning,
   scoutOf,
   scoutingViolations,
+  tradeMarketOf,
   startNextSeason,
   startSeason,
   type Offseason,
   type SeasonState,
   type UncontractedSeason,
 } from '../src/season/index.js'
+import { assistantTrades } from '../src/trade/index.js'
 import { SMALL_SEASON } from './support/league.js'
 
 /** Each Club's view of a Player, and scouting in a Season (ADR-035, #149). */
@@ -426,5 +433,189 @@ describe('scouting in a Season', () => {
     const stored: Partial<SeasonState> = { ...opening }
     delete stored.scouting
     expect(contractedSeason(stored as UncontractedSeason).scouting).toEqual(NO_SCOUTING)
+  })
+
+  describe('is honest (Phase 3 gate, #154)', () => {
+    /** Every estimate a decision reads is the one first seen, whatever the truth is later. */
+    const freezeEstimates = () => {
+      const frozen = new Map<string, PlayerView>()
+      return vi.spyOn(Scout.prototype, 'seen').mockImplementation(function <P extends Player>(
+        this: Scout,
+        clubId: string,
+        player: P,
+      ): P {
+        const key = `${clubId}|${player.id}`
+        let view = frozen.get(key)
+        if (!view) frozen.set(key, (view = this.view(clubId, player)))
+        const attributes = Object.fromEntries(
+          Object.entries(view.attributes).map(([name, estimate]) => [name, estimate.value]),
+        )
+        return { ...player, attributes: attributes as never, potential: view.potential.value }
+      })
+    }
+
+    /** Every Player a phase between Seasons holds, wherever he is. */
+    const withTruth = (state: Offseason, change: (p: Player) => Player): Offseason => {
+      const each = <P extends Player>(p: P): P => change(p) as P
+      return {
+        ...state,
+        clubs: state.clubs.map((c) => ({
+          ...c,
+          skaters: c.skaters.map(each),
+          goalies: c.goalies.map(each),
+          ...(c.farm ? { farm: c.farm.map(each) } : {}),
+        })),
+        prospects: state.prospects.map((p) => ({ ...p, player: each(p.player) })),
+        draftClass: state.draftClass.map(each),
+        undrafted: state.undrafted.map(each),
+        freeAgents: state.freeAgents.map((a) => ({ ...a, player: each(a.player) })),
+      }
+    }
+
+    it('changes no assistant decision when the truth changes and every estimate is held fixed', () => {
+      // Every estimate is the one first seen, whatever the truth is later.
+      const spy = freezeEstimates()
+      try {
+        const decide = (state: Offseason) => {
+          const drafted = runDraft(state)
+          const reSigned = runReSigning(drafted)
+          return {
+            picks: drafted.picks,
+            reSignings: state.clubs.map((c) => proposedReSignings(drafted, c.id)),
+            moves: state.clubs.map((c) => proposedMoves(reSigned, c.id)),
+          }
+        }
+        const before = decide(off)
+        // Each Club's best Skater as he is becomes the league's worst, and its worst its best.
+        const swing = new Map<string, number>()
+        for (const club of off.clubs) {
+          const byLevel = [...club.skaters].sort((a, b) => playerLevel(b) - playerLevel(a))
+          swing.set(byLevel[0]!.id, 1)
+          swing.set(byLevel.at(-1)!.id, 20)
+        }
+        const changed = withTruth(off, (p) => {
+          const to = swing.get(p.id)
+          if (to === undefined) return p
+          const attributes = Object.fromEntries(Object.keys(p.attributes).map((k) => [k, to]))
+          return { ...p, attributes: attributes as never, potential: to }
+        })
+        expect(decide(changed)).toEqual(before)
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    it('changes no trade or Lineup in a Season when the truth changes and every estimate is held fixed', async () => {
+      // The first day the assistant proposes a trade, with a deadline to trade up to.
+      const format = {
+        ...SMALL_SEASON,
+        farm: {
+          ...SMALL_SEASON.farm,
+          deadline: { ...SMALL_SEASON.farm.deadline, daysBeforeEnd: 10 },
+        },
+      }
+      let mid = await startSeason(7, undefined, format)
+      while (assistantTrades(tradeMarketOf(mid)).length === 0 && !isSeasonOver(mid)) {
+        mid = advanceDay(mid).state
+      }
+      const spy = freezeEstimates()
+      try {
+        const decide = (state: SeasonState) => ({
+          trades: assistantTrades(tradeMarketOf(state)),
+          lineups: state.clubs.map((c) =>
+            assistantLineup(state, c.id, state.lineups[c.id]!.tactics),
+          ),
+        })
+        const before = decide(mid)
+        expect(before.trades.length).toBeGreaterThan(0)
+        // Each Club's best Skater as he is becomes the league's worst, and its
+        // worst its best: the league's talent changes too, not only who has it.
+        const swing = new Map<string, number>()
+        for (const club of mid.clubs) {
+          const byLevel = [...club.skaters].sort((a, b) => playerLevel(b) - playerLevel(a))
+          swing.set(byLevel[0]!.id, 1)
+          swing.set(byLevel.at(-1)!.id, 20)
+        }
+        const change = <P extends Player>(p: P): P => {
+          const to = swing.get(p.id)
+          if (to === undefined) return p
+          const attributes = Object.fromEntries(Object.keys(p.attributes).map((k) => [k, to]))
+          return { ...p, attributes: attributes as never, potential: to }
+        }
+        const changed: SeasonState = {
+          ...mid,
+          clubs: mid.clubs.map((c) => ({
+            ...c,
+            skaters: c.skaters.map(change),
+            goalies: c.goalies.map(change),
+            ...(c.farm ? { farm: c.farm.map(change) } : {}),
+          })),
+        }
+        expect(decide(changed)).toEqual(before)
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
+    it('holds the truth inside the range for at least 80% of attributes, whatever the confidence', () => {
+      for (const confidence of [0.25, 0.5, 0.75, 0.9]) {
+        for (const games of [0, 20, 82]) {
+          let inside = 0
+          let shown = 0
+          const watcher = scout({ gamesNow: () => games })
+          for (let i = 0; i < 300; i++) {
+            const player = skater(`h${i}`, {
+              provenance: uniformProvenance(SKATER_ATTRIBUTE_KEYS, 'derived', confidence),
+            })
+            const view = watcher.view('other', player)
+            for (const estimate of Object.values(view.attributes)) {
+              const { low, high } = scoutedRange(estimate)
+              shown++
+              if (low <= 10 && 10 <= high) inside++
+            }
+          }
+          expect(
+            inside / shown,
+            `confidence ${confidence}, ${games} Fixtures`,
+          ).toBeGreaterThanOrEqual(0.8)
+        }
+      }
+    })
+
+    it('narrows the range of a Player who plays Season by Season, for every Club', () => {
+      for (const club of ended.clubs) {
+        for (const player of [...ended.clubs[0]!.skaters, ...ended.clubs[1]!.goalies]) {
+          const spreads = [1, 2, 3].map((seasons) => {
+            const played = afterSeason(NO_SCOUTING, { [player.id]: 60 * seasons })
+            return scout({ scouting: played }).view(club.id, player).attributes
+          })
+          for (const key of Object.keys(spreads[0]!)) {
+            expect(spreads[1]![key]!.spread).toBeLessThan(spreads[0]![key]!.spread)
+            expect(spreads[2]![key]!.spread).toBeLessThan(spreads[1]![key]!.spread)
+          }
+        }
+      }
+    })
+
+    it('never shows potential under 23 narrower than development can still move it', () => {
+      for (const age of [18, 19, 20, 21, 22]) {
+        const young = skater(`y${age}`, { age })
+        for (const amount of [0, 400, 4000]) {
+          const view = scout({ scouting: watching('other', young.id, amount) }).view('other', young)
+          expect(view.potential.spread).toBeGreaterThanOrEqual(potentialDrift(young))
+        }
+      }
+    })
+
+    it('shows two Clubs that scouted a Player differently different estimates', () => {
+      const player = skater('two')
+      const scouting: ScoutingState = {
+        ...NO_SCOUTING,
+        watched: { a: { two: 120 }, b: { two: 0 } },
+      }
+      const look = scout({ scouting })
+      expect(look.view('a', player).attributes).not.toEqual(look.view('b', player).attributes)
+      expect(look.view('a', player).observed).not.toBe(look.view('b', player).observed)
+    })
   })
 })
