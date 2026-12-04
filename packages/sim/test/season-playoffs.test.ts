@@ -107,10 +107,21 @@ describe('a Season to its champion', () => {
   })
 
   it('keeps the declared starter in net, unlike the regular-Season rotation', () => {
-    const starts = playoffFixtures.flatMap(({ input }) => [
-      input.homeLineup.starter === end.lineups[input.homeClub.id]!.starter,
-      input.awayLineup.starter === end.lineups[input.awayClub.id]!.starter,
-    ])
+    // Whenever he can play: dressed on the active Roster that day, so neither
+    // hurt nor on the farm (ADR-012, ADR-036).
+    const starts = playoffFixtures.flatMap(({ input }) =>
+      [
+        [input.homeClub, input.homeLineup] as const,
+        [input.awayClub, input.awayLineup] as const,
+      ].flatMap(([club, lineup]) => {
+        const declared = end.lineups[club.id]!.starter
+        const dressed = lineup.starter === declared || lineup.backup === declared
+        return club.goalies.some((g) => g.id === declared) && dressed
+          ? [lineup.starter === declared]
+          : []
+      }),
+    )
+    expect(starts.length).toBeGreaterThan(playoffFixtures.length)
     expect(starts.filter(Boolean).length / starts.length).toBeGreaterThan(MIN_STARTER_SHARE)
   })
 

@@ -329,6 +329,8 @@ export function takePick(
  * Club's first listed prospect still available, or the assistant's choice,
  * until the draft is over, the class runs out, or `stop` says the Club on the
  * clock picks for itself. A draft made in parts is the draft made at once.
+ * The assistant ranks the class as the Club on the clock sees it (`view`,
+ * ADR-035); the prospect it takes is the one as he is.
  */
 export function continuePicks(
   format: DraftFormat,
@@ -339,17 +341,28 @@ export function continuePicks(
   made: readonly DraftPick[],
   stop: (clubId: ClubId) => boolean = () => false,
   ownerOf?: PickOwner,
+  view: (clubId: ClubId, player: Player) => Player = (_clubId, player) => player,
 ): { picks: DraftPick[]; prospects: Prospect[]; available: Player[] } {
   const left = new Map(available.map((player) => [player.id, player]))
-  // The assistant's order is total, so ranking once equals ranking what is left.
-  const ranked = assistantRanking(available)
+  // The assistant's order is total, so ranking once equals ranking what is left,
+  // once for each Club.
+  const rankings = new Map<ClubId, PlayerId[]>()
+  const rankingOf = (clubId: ClubId): PlayerId[] => {
+    const known = rankings.get(clubId)
+    if (known) return known
+    const ranked = assistantRanking(available.map((player) => view(clubId, player))).map(
+      (player) => player.id,
+    )
+    rankings.set(clubId, ranked)
+    return ranked
+  }
   const picks = [...made]
   const prospects: Prospect[] = []
   for (;;) {
     const clock = onTheClock(format, order, picks.length, ownerOf)
     if (!clock || left.size === 0 || stop(clock.clubId)) break
     const listed = (lists[clock.clubId] ?? []).find((id) => left.has(id))
-    const player = listed ? left.get(listed)! : ranked.find((p) => left.has(p.id))!
+    const player = left.get(listed ?? rankingOf(clock.clubId).find((id) => left.has(id))!)!
     const taken = takePick(format, year, order, picks.length, player, ownerOf)
     left.delete(player.id)
     picks.push(taken.pick)
@@ -548,7 +561,11 @@ export function assistantMoves(
   for (const natural of ['C', 'LW', 'RW', 'LD', 'RD', 'G'] as const) {
     for (;;) {
       const best = waiting.find((p) => naturalOf(p) === natural && callable(p))
-      const weakest = atNatural(roster, natural)[0]
+      // Never one just called up: a release names a Player on the Roster.
+      const weakest = atNatural(
+        roster.filter((p) => !callUps.includes(p.id)),
+        natural,
+      )[0]
       if (!best || !weakest || outlook(best) < outlook(weakest) + SWAP.margin) break
       releases.push(weakest.id)
       roster = roster.filter((p) => p.id !== weakest.id)

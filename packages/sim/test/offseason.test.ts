@@ -75,7 +75,8 @@ describe('the draft room', () => {
   })
 
   it('takes the prospect a Manager chooses, any Manager alike (D-04)', () => {
-    const clubId = off.order[0]!
+    // Whoever holds the first pick, after any trade (ADR-033).
+    const clubId = draftClock(off)!.clubId
     const late = assistantRanking(off.draftClass).at(-1)!
     const room = makePick(draftUntil(off, clubId), clubId, late.id)
     expect(room.picks[0]).toMatchObject({ pick: 1, round: 1, clubId, playerId: late.id })
@@ -85,10 +86,11 @@ describe('the draft room', () => {
   })
 
   it('refuses a pick out of turn, or of a prospect not in the class', () => {
-    const [first, second] = off.order
-    const room = draftUntil(off, first!)
+    const first = draftClock(off)!.clubId
+    const second = off.order.find((clubId) => clubId !== first)
+    const room = draftUntil(off, first)
     expect(() => makePick(room, second!, room.draftClass[0]!.id)).toThrow(/not Club/)
-    expect(() => makePick(room, first!, 'nobody')).toThrow(/Not in the class/)
+    expect(() => makePick(room, first, 'nobody')).toThrow(/Not in the class/)
     expect(draftClock(runDraft(off))).toBeNull()
   })
 })

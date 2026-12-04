@@ -1,6 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { SKATER_ATTRIBUTE_KEYS, type SkaterAttributes } from '../src/domain/attributes.js'
-import type { Skater } from '../src/domain/player.js'
+import {
+  GOALIE_ATTRIBUTE_KEYS,
+  SKATER_ATTRIBUTE_KEYS,
+  type GoalieAttributes,
+  type SkaterAttributes,
+} from '../src/domain/attributes.js'
+import type { Goalie, Skater } from '../src/domain/player.js'
 import { uniformProvenance } from '../src/domain/provenance.js'
 import { NO_SCOUTING, type ScoutingState } from '../src/domain/scouting.js'
 import { potentialDrift } from '../src/develop/index.js'
@@ -202,6 +207,26 @@ describe('the estimate', () => {
     expect(seen.potential).toBe(view.potential.value)
     expect(seen.id).toBe('p1')
     expect(seen.age).toBe(player.age)
+  })
+
+  it('sees a Skater whole after a Goalie of the same id, as a generated fill may be (#151)', () => {
+    const state: ScoutingState = { ...NO_SCOUTING }
+    const { id, clubId, firstName, lastName, age, potential, handedness, fatigue } =
+      skater('fill-1')
+    const goalie: Goalie = {
+      ...{ id, clubId, firstName, lastName, age, potential, handedness, fatigue },
+      kind: 'goalie',
+      attributes: Object.fromEntries(
+        GOALIE_ATTRIBUTE_KEYS.map((key) => [key, 10]),
+      ) as unknown as GoalieAttributes,
+    }
+    scout({ scouting: state }).view('other', goalie)
+    const after = scout({ scouting: state }).view('other', skater('fill-1'))
+    const fresh = scout({ scouting: { ...NO_SCOUTING } }).view('other', skater('fill-1'))
+    expect(after).toEqual(fresh)
+    for (const estimate of Object.values(after.attributes)) {
+      expect(Number.isFinite(estimate.value)).toBe(true)
+    }
   })
 })
 

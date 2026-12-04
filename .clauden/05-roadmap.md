@@ -340,8 +340,11 @@ Item 8 is split in two. 8a is done in #149: every Club has its own view of every
 Player, an estimate about the truth that narrows with the league Fixtures it
 sees and with its 12 assignments a scouting year. The view is held in the
 `scout/` module, and the scouting state carries counts only (ADR-035 amendment).
-Nothing reads the view yet, so runs are unchanged. 8b moves the assistant's
-decisions over to the view.
+Nothing reads the view yet, so runs are unchanged. 8b is done in #151: every
+assistant decision now reads the deciding Club's view, while the engine and a
+free agent's own choice read the truth. The leaving, first-round draft and
+starters' save-gap rows it moved in the long run, and the back-to-back rows of the first Seasons, are
+reported with their numbers until item 9 and #109 (ADR-035 amendment).
 
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent

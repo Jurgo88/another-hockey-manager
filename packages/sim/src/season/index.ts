@@ -593,9 +593,11 @@ export async function startSeason(
       : null,
   }
   // Every Club opens as an AI Manager would, through the call any Manager uses (D-04):
-  // its Lineup, and the assistant's scouting for a first Season, which has no class to scout.
+  // its Lineup, from its Players as it sees them, and the assistant's scouting
+  // for a first Season, which has no class to scout.
+  const opening = scoutOf(unset)
   const lined = clubs.reduce(
-    (state, club) => setLineup(state, club.id, buildNaiveLineup(club)),
+    (state, club) => setLineup(state, club.id, buildNaiveLineup(seenClub(opening, club))),
     unset,
   )
   return {
@@ -1064,18 +1066,29 @@ function picksUntil(offseason: Offseason, stop: (clubId: ClubId) => boolean): Of
     off.picks,
     stop,
     ownersOf(off),
+    // Each Club on the clock picks by what it sees of the class (ADR-035).
+    (clubId, player) => offseasonScoutOf(off).seen(clubId, player),
   )
   return { ...off, picks, prospects: [...off.prospects, ...prospects], draftClass: available }
 }
 
-/** The assistant's call-ups and releases for a Club, once the draft is made (ADR-028). */
+/**
+ * The assistant's call-ups and releases for a Club, once the draft is made
+ * (ADR-028), by what the Club sees of its Players and prospects (ADR-035).
+ */
 export function proposedMoves(off: Offseason, clubId: ClubId): RosterMoves {
   if (off.phase !== 'roster') throw new Error('The draft has not been made')
   const club = offseasonClub(off, clubId)
+  const scout = offseasonScoutOf(off)
+  const prospects = off.prospects.map((prospect) =>
+    prospect.player.clubId === clubId
+      ? { ...prospect, player: scout.seen(clubId, prospect.player) }
+      : prospect,
+  )
   return affordableMoves(
     off,
     club,
-    assistantMoves(club, off.prospects, gapsOf(off, clubId), limitsOf(off)),
+    assistantMoves(seenClub(scout, club), prospects, gapsOf(off, clubId), limitsOf(off)),
   )
 }
 
@@ -1309,13 +1322,14 @@ function byExpectedLevel<T>(items: readonly T[], playerOf: (item: T) => Player):
  * The assistant's offers for a Club in this round (ADR-032, #130): for each open
  * place, the best free agent a Season ahead at the natural position of whoever
  * left it that the Club can afford with its other offers, at his ask. The
- * same for every Club (D-04); it reads the truth until scouting (item 8).
+ * same for every Club (D-04); it reads the Club's view of each (ADR-035).
  */
 export function proposedOffers(off: Offseason, clubId: ClubId): Offer[] {
   if (off.phase !== 'market') return []
   const club = offseasonClub(off, clubId)
   const needs = needsAtOpening(off, club)
-  const best = byExpectedLevel(off.freeAgents, (a) => a.player)
+  const scout = offseasonScoutOf(off)
+  const best = byExpectedLevel(off.freeAgents, (a) => scout.seen(clubId, a.player))
   // In the first round the Club's offers to its own Players testing the market
   // stand, and take their places first (ADR-032).
   const offers: Offer[] =
@@ -1543,13 +1557,7 @@ export function runRosterMoves(offseason: Offseason): Offseason {
   const joined = new Set<PlayerId>()
   const loaned = new Set<PlayerId>()
   const clubs = off.clubs.map((club) => {
-    const moves =
-      off.moves[club.id] ??
-      affordableMoves(
-        off,
-        club,
-        assistantMoves(club, off.prospects, gapsOf(off, club.id), limitsOf(off)),
-      )
+    const moves = off.moves[club.id] ?? proposedMoves(off, club.id)
     const after = applyMoves(club, off.prospects, moves, limitsOf(off).loanedUntil)
     for (const player of after.joined) joined.add(player.id)
     for (const player of after.loaned) loaned.add(player.id)
@@ -1670,6 +1678,8 @@ export function startNextSeason(offseason: Offseason): SeasonState {
 
   // The assistant picks each active Roster, the rest go to the farm (ADR-036);
   // whoever signed his first contract between the Seasons starts his service.
+  // Each Club picks by what it sees (ADR-035).
+  const scout = offseasonScoutOf(off)
   const assigned = off.clubs.map((club) => {
     const rng = fillStream(off, club.id)
     const full = signed(
@@ -1677,11 +1687,11 @@ export function startNextSeason(offseason: Offseason): SeasonState {
       dressable(filledRosterAt(club, needsAtOpening(off, club), rng, year), rng, year),
       new Set(),
     )
-    return assignedClub(serviced(full, firstService))
+    return assignedAsSeen(scout, serviced(full, firstService))
   })
   // Those who need waivers to go down go through them at camp, by the table just
   // ended; then the floor binds as the Season starts (ADR-031).
-  const camp = campWaivers(state, assigned, off.deadMoney)
+  const camp = campWaivers(state, assigned, off.deadMoney, scout)
   const clubs = camp.clubs.map((club) =>
     atFloor(state.capRules, club, deadCharge(off.deadMoney[club.id])),
   )
@@ -1708,7 +1718,7 @@ export function startNextSeason(offseason: Offseason): SeasonState {
     clubs.map((club) => {
       const declared = state.lineups[club.id]!
       const valid = validateLineup(declared, club).length === 0
-      return [club.id, valid ? declared : buildNaiveLineup(club, declared.tactics)]
+      return [club.id, valid ? declared : buildNaiveLineup(seenClub(scout, club), declared.tactics)]
     }),
   )
   return {
@@ -1742,6 +1752,7 @@ export function startNextSeason(offseason: Offseason): SeasonState {
           year,
           clubs,
           minorLeagueAfter(state),
+          scout,
         )
       : null,
   }
@@ -1794,15 +1805,16 @@ export function askOf(off: Offseason, playerId: PlayerId, years?: number): Contr
 }
 
 /**
- * The assistant's re-signings for a Club (ADR-032): the best by level first,
- * each at his ask and the term he draws, while he fits under the cap and the
+ * The assistant's re-signings for a Club (ADR-032): the best by level as the
+ * Club sees him first (ADR-035), each at his ask and the term he draws, while he fits under the cap and the
  * Club's budget with the places still open at the minimum (ADR-031, ADR-034,
  * #129). The same for every Club (D-04).
  */
 export function proposedReSignings(off: Offseason, clubId: ClubId): ReSigning[] {
   const kept: ReSigning[] = []
   const budget = budgetOf(offseasonClub(off, clubId))
-  const best = byExpectedLevel(expiringPlayers(off, clubId), (p) => p)
+  const scout = offseasonScoutOf(off)
+  const best = byExpectedLevel(expiringPlayers(off, clubId), (p) => scout.seen(clubId, p))
   for (const player of best) {
     // A Player outside the league's regulars is kept only while young (#130).
     const place = off.expiring[player.id]!
@@ -2252,7 +2264,19 @@ export function replaceInjured(
   day = nextDay(state),
 ): Lineup {
   const club = clubOf(state, clubId)
-  return lineupWithout(club, lineup, unavailable(state, club, lineup, day))
+  const out = unavailable(state, club, lineup, day)
+  if (out.size === 0) return lineupWithout(club, lineup, out)
+  // Each stand-in is the best spare as the Club sees him (ADR-035). Only the
+  // spares are compared: who is dressed and fit keeps his place by id.
+  const scout = scoutOf(state)
+  const kept = new Set(dressed(lineup).filter((id) => !out.has(id)))
+  const seen = <P extends Player>(player: P): P =>
+    kept.has(player.id) ? player : scout.seen(clubId, player)
+  return lineupWithout(
+    { ...club, skaters: club.skaters.map(seen), goalies: club.goalies.map(seen) },
+    lineup,
+    out,
+  )
 }
 
 /**
@@ -2311,7 +2335,8 @@ export function daysOut(state: SeasonState, playerId: PlayerId, day = nextDay(st
  * those who are out, as a Fixture would.
  */
 export function assistantLineup(state: SeasonState, clubId: ClubId, tactics: Tactics): Lineup {
-  const club = clubOf(state, clubId)
+  // From the Club's Players as it sees them (ADR-035).
+  const club = seenClub(scoutOf(state), clubOf(state, clubId))
   const fit = <T extends { id: PlayerId }>(players: readonly T[]) =>
     players.filter((player) => daysOut(state, player.id) === 0)
   let lineup: Lineup
@@ -2703,6 +2728,7 @@ function withFarmMoves(state: SeasonState, day: number): { state: SeasonState; m
   const awaiting: Record<PlayerId, true> | null = aff ? { ...aff.awaiting } : null
   const swapping = aff !== null && state.playoffs === null && !closed
   let merit: ((playerId: PlayerId) => number | null) | undefined
+  const scout = scoutOf(state)
   const clubs = state.clubs.map((club) => {
     const out = (id: PlayerId) => daysOut(state, id, day) > 0
     const injuredReserve = (id: PlayerId) => id in state.injuredReserve
@@ -2719,15 +2745,22 @@ function withFarmMoves(state: SeasonState, day: number): { state: SeasonState; m
       return fitsToday(state, club, withActive(club, active), day)
     }
     const mayRecall = (id: PlayerId) => !awaiting || !(id in awaiting)
-    const need = farmMoves(club, state.farmRules, {
-      out,
-      injuredReserve,
-      free,
-      affords,
-      emergencyCapHit: state.capRules.rosterEmergency.maxCapHit,
-      ...(afterDeadline(state, day) ? { deadline: deadlineDay(state, club) } : {}),
-      ...(awaiting ? { mayRecall } : {}),
-    })
+    // The Club moves its Players by what it sees of them (ADR-035), its form
+    // swaps by merit as it sees them.
+    const need = farmMoves(
+      club,
+      state.farmRules,
+      {
+        out,
+        injuredReserve,
+        free,
+        affords,
+        emergencyCapHit: state.capRules.rosterEmergency.maxCapHit,
+        ...(afterDeadline(state, day) ? { deadline: deadlineDay(state, club) } : {}),
+        ...(awaiting ? { mayRecall } : {}),
+      },
+      seenRank(scout, club.id),
+    )
     const made =
       need.length === 0 && swapping
         ? formSwaps(club, {
@@ -2958,6 +2991,8 @@ function settledWaivers(
   const firstDay = state.fixtures[0]!.day
   const early = day - firstDay < state.farmRules.waivers.priorTableDays
   const table = early && state.priorStandings.length > 0 ? state.priorStandings : state.standings
+  // Each Club claims by what it sees (ADR-035).
+  const scout = scoutOf(state)
   for (const { player, clubId } of due) {
     const order = claimOrder(
       table,
@@ -2966,7 +3001,9 @@ function settledWaivers(
     const claimer = order.find((id) => {
       const club = clubs.find((c) => c.id === id)!
       const declared = state.claims[id]
-      const wants = declared ? declared.includes(player.id) : wantsClaim(club, player)
+      const wants = declared
+        ? declared.includes(player.id)
+        : wantsClaim(seenClub(scout, club), scout.seen(id, player))
       return wants && canTakeOn(state, club, player, day)
     })
     if (claimer) {
@@ -2985,10 +3022,25 @@ function settledWaivers(
     Object.entries(state.claims).map(([id, list]) => [id, list.filter((p) => !settled.has(p))]),
   )
   const claimed = moves.filter((m) => m.kind === 'claimed')
+  // A Player claimed away leaves his old Club's declared Lineup, as a traded one does (FR-27).
+  const lineups = { ...state.lineups }
+  for (const move of claimed) {
+    if (move.kind !== 'claimed') continue
+    const declared = lineups[move.fromClubId]
+    if (!declared || !dressed(declared).includes(move.playerId)) continue
+    const old = clubs.find((c) => c.id === move.fromClubId)!
+    // Only he leaves it: whoever else is off the active Roster today keeps his place.
+    lineups[move.fromClubId] = withoutInjured(
+      seenClub(scout, old),
+      declared,
+      new Set([move.playerId]),
+    )
+  }
   return {
     state: {
       ...state,
       clubs,
+      lineups,
       waivers: state.waivers.filter((w) => !settled.has(w.player.id)),
       cleared,
       claims,
@@ -3031,6 +3083,7 @@ function campWaivers(
   ended: SeasonState,
   assigned: readonly Club[],
   deadMoney: Readonly<Record<ClubId, readonly DeadMoney[]>>,
+  scout: Scout,
 ): { clubs: Club[]; cleared: Record<PlayerId, Cleared> } {
   const rules = ended.farmRules
   const capRules = ended.capRules
@@ -3054,7 +3107,7 @@ function campWaivers(
       )
       const claimer = order.find((id) => {
         const club = clubs.find((c) => c.id === id)!
-        if (!wantsClaim(club, player)) return false
+        if (!wantsClaim(seenClub(scout, club), scout.seen(id, player))) return false
         if (contractedOf(club).length >= rules.contractsMax) return false
         const dead = deadCharge(deadMoney[id])
         const players = contractedOf(club)
@@ -3070,7 +3123,8 @@ function campWaivers(
       }
       clubs = clubs.map((c) => {
         if (c.id === from) return withoutPlayers(c, new Set([player.id]))
-        if (c.id === claimer) return assignedClub(withPlayers(c, [{ ...player, clubId: claimer }]))
+        if (c.id === claimer)
+          return assignedAsSeen(scout, withPlayers(c, [{ ...player, clubId: claimer }]))
         return c
       })
     }
@@ -3269,7 +3323,8 @@ function withinPlayoffCap(state: SeasonState, clubId: ClubId, lineup: Lineup, da
     [...club.skaters, ...club.goalies].map((p) => [p.id, p.contract?.capHit ?? 0]),
   )
   const out = new Set(injured)
-  let current = lineupWithout(club, lineup, out)
+  const seen = seenClub(scoutOf(state), club)
+  let current = lineupWithout(seen, lineup, out)
   let charge = playoffCapCharge(state, clubId, current)
   while (charge > 1 + CAP_EPSILON) {
     const candidates = dressed(current)
@@ -3277,7 +3332,7 @@ function withinPlayoffCap(state: SeasonState, clubId: ClubId, lineup: Lineup, da
       .sort((a, b) => hit.get(b)! - hit.get(a)! || (a < b ? -1 : 1))
     let improved = false
     for (const id of candidates) {
-      const trial = lineupWithout(club, lineup, new Set([...out, id]))
+      const trial = lineupWithout(seen, lineup, new Set([...out, id]))
       const cost = playoffCapCharge(state, clubId, trial)
       if (cost < charge - CAP_EPSILON && !dressed(trial).some((d) => injured.includes(d))) {
         out.add(id)
@@ -3403,6 +3458,7 @@ function freshAffiliates(
   year: number,
   clubs: readonly Club[],
   carried: Readonly<Record<ClubId, readonly Player[]>>,
+  scout?: Scout,
 ): AffiliateSeason {
   const farmStructure = affiliateStructure(structure, rules.league)
   const seasonId = year === 1 ? `s${seed}-farm` : `s${seed}-y${year}-farm`
@@ -3420,6 +3476,7 @@ function freshAffiliates(
         rules,
         createRng(seed).fork(`minor:y${year}:${club.id}`),
         year,
+        scout,
       ),
     ]),
   )
@@ -3442,7 +3499,8 @@ function freshAffiliates(
  * A Club's Players on minor-league contracts as a Season starts: beyond the
  * league's shape, with the Club's farm counted, the weakest are let go; short of
  * it, or of a natural position to dress, undrafted fills sign (ADR-023), from a
- * stream of the Club's own. A prospect on loan is not on the farm.
+ * stream of the Club's own. A prospect on loan is not on the farm. The weakest
+ * as the Club sees them (ADR-035), when a `scout` is given.
  */
 function minorLeagueFor(
   club: Club,
@@ -3450,16 +3508,18 @@ function minorLeagueFor(
   rules: FarmRules,
   rng: Rng,
   year: number,
+  scout?: Scout,
 ): Player[] {
   const shape = rules.league.roster
   const farm = farmOf(club)
+  const level = new Map(carried.map((p) => [p.id, playerLevel(scout ? scout.seen(club.id, p) : p)]))
   const kept: Player[] = []
   for (const group of ['forward', 'defence', 'goalie'] as const) {
     const room = Math.max(0, shape[group] - farm.filter((p) => positionGroup(p) === group).length)
     kept.push(
       ...carried
         .filter((p) => positionGroup(p) === group)
-        .sort((a, b) => playerLevel(b) - playerLevel(a) || (a.id < b.id ? -1 : 1))
+        .sort((a, b) => level.get(b.id)! - level.get(a.id)! || (a.id < b.id ? -1 : 1))
         .slice(0, room),
     )
   }
@@ -3568,12 +3628,14 @@ function restedAffiliate(state: SeasonState, clubId: ClubId, day: number): Club 
 function affiliateLineup(state: SeasonState, affiliate: Club, day: number): Lineup {
   const fit = <T extends { id: PlayerId }>(players: readonly T[]) =>
     players.filter((player) => daysOut(state, player.id, day) === 0)
+  // Its Players as the parent Club sees them (ADR-035).
+  const seen = seenClub(scoutOf(state), affiliate, parentOf(affiliate.id))
   let lineup: Lineup
   try {
     lineup = buildNaiveLineup({
-      ...affiliate,
-      skaters: fit(affiliate.skaters),
-      goalies: fit(affiliate.goalies),
+      ...seen,
+      skaters: fit(seen.skaters),
+      goalies: fit(seen.goalies),
     })
   } catch {
     const out = new Set(
@@ -3581,7 +3643,7 @@ function affiliateLineup(state: SeasonState, affiliate: Club, day: number): Line
         .filter((p) => daysOut(state, p.id, day) > 0)
         .map((p) => p.id),
     )
-    lineup = withoutInjured(affiliate, buildNaiveLineup(affiliate), out)
+    lineup = withoutInjured(seen, buildNaiveLineup(seen), out)
   }
   return lineupForFixture(lineup, day, state.affiliates!.goalieHistory[affiliate.id] ?? null)
 }
@@ -3728,10 +3790,15 @@ function minorLeagueAfter(state: SeasonState): Record<ClubId, Player[]> {
  */
 function meritOf(state: SeasonState): (playerId: PlayerId) => number | null {
   const aff = state.affiliates!
+  // Each level as the Player's own Club sees him (ADR-035).
+  const scout = scoutOf(state)
   const players = new Map<PlayerId, { level: number; group: PositionGroup }>()
   for (const club of state.clubs) {
     for (const player of [...contractedOf(club), ...(aff.minorLeague[club.id] ?? [])]) {
-      players.set(player.id, { level: playerLevel(player), group: positionGroup(player) })
+      players.set(player.id, {
+        level: playerLevel(scout.seen(club.id, player)),
+        group: positionGroup(player),
+      })
     }
   }
   const of = (id: PlayerId) => players.get(id)
@@ -3834,8 +3901,8 @@ function seasonTradeContext(state: SeasonState, day: number): TradeContext {
     rules: state.capRules,
     clubs: state.clubs,
     prospects: state.prospects,
-    view: (_clubId, player) => player,
-    viewKey: () => 'truth',
+    view: (clubId, player) => scoutOf(state).seen(clubId, player),
+    viewKey: (clubId) => clubId,
     chance: (clubId) => chances.get(clubId) ?? 0.5,
     now: Math.max(0, last - Math.max(day, first) + 1) / (last - first + 1),
     year: state.year,
@@ -3863,8 +3930,8 @@ function offseasonTradeContext(off: Offseason): TradeContext {
     rules: off.ended.capRules,
     clubs: off.clubs,
     prospects: off.prospects,
-    view: (_clubId, player) => player,
-    viewKey: () => 'truth',
+    view: (clubId, player) => offseasonScoutOf(off).seen(clubId, player),
+    viewKey: (clubId) => clubId,
     chance: () => 0.5,
     now: 1,
     year: off.year,
@@ -4155,6 +4222,8 @@ function applyTrade(
  * away is out of his old Club's Lineup as an injured one is.
  */
 function tradedSeason(state: SeasonState, trade: Trade, day: number): SeasonState {
+  // Each Club places and dresses its Players by what it sees of them (ADR-035).
+  const scout = scoutOf(state)
   const traded = applyTrade(
     state.clubs,
     state.prospects,
@@ -4163,31 +4232,35 @@ function tradedSeason(state: SeasonState, trade: Trade, day: number): SeasonStat
     trade,
     (club, player) => {
       const group = positionGroup(player)
+      const level = (p: Player) => playerLevel(scout.seen(club.id, p))
       const mates = [...club.skaters, ...club.goalies].filter((p) => positionGroup(p) === group)
-      const weakest = Math.min(...mates.map(playerLevel))
-      const active = mates.length === 0 || playerLevel(player) > weakest
+      const weakest = Math.min(...mates.map(level))
+      const active = mates.length === 0 || level(player) > weakest
       return active ? withPlayers(club, [player]) : { ...club, farm: [...farmOf(club), player] }
     },
   )
+  const seenOf = (clubId: ClubId) =>
+    seenClub(
+      scout,
+      traded.clubs.find((c) => c.id === clubId)!,
+    )
   const lineups = { ...state.lineups }
   // A Player traded away leaves his old Club's declared Lineup as an injured one would (FR-27).
   for (const s of trade.sides) {
     const declared = lineups[s.clubId]
     if (!declared || s.players.length === 0) continue
-    const club = traded.clubs.find((c) => c.id === s.clubId)!
-    lineups[s.clubId] = lineupWithout(club, declared, new Set(s.players))
+    lineups[s.clubId] = lineupWithout(seenOf(s.clubId), declared, new Set(s.players))
   }
   for (const { player, clubId } of traded.joined) {
-    const club = traded.clubs.find((c) => c.id === clubId)!
     const declared = lineups[clubId]
-    if (declared) lineups[clubId] = withNewcomer(club, declared, player)
+    if (declared)
+      lineups[clubId] = withNewcomer(seenOf(clubId), declared, scout.seen(clubId, player))
   }
   // A Lineup the trade left invalid is rebuilt by the assistant with the same Tactics (D-04).
   for (const s of trade.sides) {
     const declared = lineups[s.clubId]
-    const club = traded.clubs.find((c) => c.id === s.clubId)!
     if (declared && hasDuplicates(declared))
-      lineups[s.clubId] = buildNaiveLineup(club, declared.tactics)
+      lineups[s.clubId] = buildNaiveLineup(seenOf(s.clubId), declared.tactics)
   }
   const capExempt = { ...state.capExempt }
   for (const { player } of traded.joined) delete capExempt[player.id]
@@ -4384,9 +4457,6 @@ export class InvalidScoutingError extends Error {
   }
 }
 
-/** One Scout for each day of a Season or step between Seasons: its views are computed once, when asked. */
-const scouts = new WeakMap<object, Scout>()
-
 /**
  * League Fixtures each Player has played in a Season, regular Season and
  * playoffs, folded from its totals (D-03).
@@ -4406,31 +4476,80 @@ function leagueFixtures(state: SeasonState): Record<PlayerId, number> {
 
 /** Every Club's view of every Player on a day of a Season (ADR-035). */
 export function scoutOf(state: SeasonState): Scout {
-  const known = scouts.get(state)
-  if (known) return known
-  const now = leagueFixtures(state)
-  const scout = new Scout({
-    seed: state.seed,
-    scouting: state.scouting,
-    gamesNow: (id) => now[id] ?? 0,
-    drift: potentialDrift,
-  })
-  scouts.set(state, scout)
-  return scout
+  // One for each state of the totals and scouting: the steps between Fixtures share it.
+  const { regular, playoffs } = state.totals
+  return keptScout(
+    seasonScouts,
+    state.totals,
+    state.scouting,
+    state.seed,
+    () => (id) =>
+      [regular.skaters, regular.goalies, playoffs.skaters, playoffs.goalies].reduce(
+        (sum, lines) => sum + (lines[id]?.gamesPlayed ?? 0),
+        0,
+      ),
+  )
 }
 
 /** Every Club's view of every Player between Seasons, the Season ended folded in (ADR-035). */
 export function offseasonScoutOf(off: Offseason): Scout {
-  const known = scouts.get(off)
-  if (known) return known
-  const scout = new Scout({
-    seed: off.ended.seed,
-    scouting: off.scouting,
-    gamesNow: () => 0,
-    drift: potentialDrift,
-  })
-  scouts.set(off, scout)
+  return keptScout(offseasonScouts, off.ended, off.scouting, off.ended.seed, () => () => 0)
+}
+
+type ScoutCache = WeakMap<object, WeakMap<ScoutingState, Scout>>
+const seasonScouts: ScoutCache = new WeakMap()
+const offseasonScouts: ScoutCache = new WeakMap()
+
+/** The Scout kept for a moment and a scouting state, made when first asked for. */
+function keptScout(
+  cache: ScoutCache,
+  moment: object,
+  scouting: ScoutingState,
+  seed: number,
+  gamesNow: () => (playerId: PlayerId) => number,
+): Scout {
+  let byScouting = cache.get(moment)
+  if (!byScouting) cache.set(moment, (byScouting = new WeakMap()))
+  const known = byScouting.get(scouting)
+  if (known?.seed === seed) return known
+  const scout = new Scout({ seed, scouting, gamesNow: gamesNow(), drift: potentialDrift })
+  byScouting.set(scouting, scout)
   return scout
+}
+
+/**
+ * A Club as `viewer` sees it (ADR-035, #151), by default as it sees itself:
+ * every Player by the viewer's estimate, ids unchanged. A decision reads it and
+ * answers in ids; what the Season keeps is the Club as it is.
+ */
+function seenClub(scout: Scout, club: Club, viewer: ClubId = club.id): Club {
+  const seen = <P extends Player>(player: P): P => scout.seen(viewer, player)
+  return {
+    ...club,
+    skaters: club.skaters.map(seen),
+    goalies: club.goalies.map(seen),
+    ...(club.farm ? { farm: club.farm.map(seen) } : {}),
+  }
+}
+
+/**
+ * Players best first by level as `viewer` sees them, ties by id: each level
+ * worked out when first compared, so a day with nothing to order costs nothing.
+ */
+function seenRank(scout: Scout, viewer: ClubId): (a: Player, b: Player) => number {
+  const levels = new Map<Player, number>()
+  const level = (player: Player) => {
+    let known = levels.get(player)
+    if (known === undefined) levels.set(player, (known = playerLevel(scout.seen(viewer, player))))
+    return known
+  }
+  return (a, b) => level(b) - level(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+}
+
+/** The active Roster the assistant picks as the Club sees its Players, the rest on its farm. */
+function assignedAsSeen(scout: Scout, club: Club): Club {
+  const picked = assignedClub(seenClub(scout, club))
+  return withActive(club, new Set([...picked.skaters, ...picked.goalies].map((p) => p.id)))
 }
 
 /** The draft class open to scout: the whole class, before the draft is made. */

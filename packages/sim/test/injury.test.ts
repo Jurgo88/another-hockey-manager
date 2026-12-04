@@ -120,6 +120,17 @@ describe('withoutInjured (ADR-012)', () => {
     const healthy = withoutInjured(home, lineup, everyone)
     expect(healthy.starter).toBe(lineup.starter)
   })
+
+  it('never names one Goalie twice: with one fit, the injured one stays his backup (#152)', () => {
+    const two = { ...home, goalies: home.goalies.slice(0, 2) }
+    const declared = { ...lineup, starter: two.goalies[0]!.id, backup: two.goalies[1]!.id }
+    const healthy = withoutInjured(two, declared, new Set([declared.starter]))
+    expect(healthy.starter).toBe(declared.backup)
+    expect(healthy.backup).toBe(declared.starter)
+    const backupOut = withoutInjured(two, declared, new Set([declared.backup]))
+    expect(backupOut.starter).toBe(declared.starter)
+    expect(backupOut.backup).toBe(declared.backup)
+  })
 })
 
 describe('injuries in a Fixture (FR-26)', () => {
