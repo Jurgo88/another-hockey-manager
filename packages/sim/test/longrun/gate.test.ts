@@ -1,4 +1,5 @@
 import { gateSuite } from '../support/gate.js'
+import { phase3GateSuite } from '../support/gate3.js'
 import { longRuns } from '../support/simulations.js'
 
 /**
@@ -27,3 +28,5 @@ gateSuite('eight generated leagues', longRuns, {
   'aged 28-30: 0.074 ±0.03': SCOUTED,
   'top third of ice time in his group: 0.013 ±0.02': SCOUTED,
 })
+
+phase3GateSuite('eight generated leagues', longRuns)

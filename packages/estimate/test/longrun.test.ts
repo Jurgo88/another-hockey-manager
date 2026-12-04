@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { createFileRosterProvider, NHL_2026_27 } from '@ahm/sim'
-import { simulateSeasons } from '../../sim/src/cli/season.js'
+import { simulateSeasons, type SimulatedRun } from '../../sim/src/cli/season.js'
 import { gateSuite } from '../../sim/test/support/gate.js'
+import { phase3GateSuite } from '../../sim/test/support/gate3.js'
 
 /**
  * The Phase 2 gate on the NHL 2025-26 roster file (#90): one run of ten
@@ -23,22 +24,26 @@ const SCOUTED = 'Clubs decide by what they see (#151); calibrated in item 9'
 
 const rosterFile = readFileSync(new URL('../data/nhl-20252026.json', import.meta.url), 'utf8')
 
-gateSuite(
-  'the 2025-26 roster file',
-  async () => [await simulateSeasons(1, 10, createFileRosterProvider(rosterFile, NHL_2026_27))],
-  {
-    'Players aged 23 or younger: 30% ±5 pp': NEAR,
-    'round 1: 0.749 play 200 Fixtures or more (±0.12)': SCOUTED,
-    'aged 23 or younger: 0.044 ±0.03': SCOUTED,
-    'aged 24-27: 0.073 ±0.03': SCOUTED,
-    'aged 28-30: 0.074 ±0.03': SCOUTED,
-    'top third of ice time in his group: 0.013 ±0.02': SCOUTED,
-    'middle third of ice time in his group: 0.053 ±0.03': SCOUTED,
-    'round 2: 0.385 play 200 Fixtures or more (±0.12)': NEAR,
-    'round 3: 0.199 play 200 Fixtures or more (±0.1)': NEAR,
-    'round 4: 0.165 play 200 Fixtures or more (±0.1)': TRADED,
-    'bottom 8 still bottom 8 the next Season: 51% ±12 pp': NEAR,
-    'correlation of Club points, consecutive Seasons: 0.51 ±0.12': TRADED,
-    'top 8 still top 8 the next Season: 46% ±12 pp': TRADED,
-  },
-)
+/** One run of the file, read by both gates. */
+let run: Promise<SimulatedRun> | undefined
+const runs = async () => [
+  await (run ??= simulateSeasons(1, 10, createFileRosterProvider(rosterFile, NHL_2026_27))),
+]
+
+phase3GateSuite('the 2025-26 roster file', runs)
+
+gateSuite('the 2025-26 roster file', runs, {
+  'Players aged 23 or younger: 30% ±5 pp': NEAR,
+  'round 1: 0.749 play 200 Fixtures or more (±0.12)': SCOUTED,
+  'aged 23 or younger: 0.044 ±0.03': SCOUTED,
+  'aged 24-27: 0.073 ±0.03': SCOUTED,
+  'aged 28-30: 0.074 ±0.03': SCOUTED,
+  'top third of ice time in his group: 0.013 ±0.02': SCOUTED,
+  'middle third of ice time in his group: 0.053 ±0.03': SCOUTED,
+  'round 2: 0.385 play 200 Fixtures or more (±0.12)': NEAR,
+  'round 3: 0.199 play 200 Fixtures or more (±0.1)': NEAR,
+  'round 4: 0.165 play 200 Fixtures or more (±0.1)': TRADED,
+  'bottom 8 still bottom 8 the next Season: 51% ±12 pp': NEAR,
+  'correlation of Club points, consecutive Seasons: 0.51 ±0.12': TRADED,
+  'top 8 still top 8 the next Season: 46% ±12 pp': TRADED,
+})

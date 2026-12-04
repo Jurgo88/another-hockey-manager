@@ -111,18 +111,28 @@ export function spreadAt(confidence: number): number {
 }
 
 /**
+ * How many spreads each side of the estimate a range shows (#154): at 1.25 the
+ * truth lies inside it for about 85% of the attributes of a Player nobody has
+ * watched, above the 80% the Phase 3 gate asks; at 1 it was 76%. Display only:
+ * no decision reads it.
+ */
+export const RANGE_SPREADS = 1.25
+
+/**
  * The range a Manager is shown for an estimate (ADR-035): centred on the
- * estimate, not on the truth, one spread each side, rounded and clamped to the
- * scale. The truth lies inside it most of the time, but not in its middle.
+ * estimate, not on the truth, `RANGE_SPREADS` spreads each side, rounded and
+ * clamped to the scale. The truth lies inside it most of the time, but not in
+ * its middle.
  */
 export function scoutedRange(
   estimate: Estimate,
   options: { min?: number; max?: number } = {},
 ): { low: number; high: number; spread: number } {
   const { min = ATTRIBUTE_MIN, max = ATTRIBUTE_MAX } = options
+  const half = RANGE_SPREADS * estimate.spread
   return {
-    low: Math.max(min, Math.min(max, Math.round(estimate.value - estimate.spread))),
-    high: Math.min(max, Math.max(min, Math.round(estimate.value + estimate.spread))),
+    low: Math.max(min, Math.min(max, Math.round(estimate.value - half))),
+    high: Math.min(max, Math.max(min, Math.round(estimate.value + half))),
     spread: estimate.spread,
   }
 }

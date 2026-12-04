@@ -10,6 +10,7 @@ import {
   InvalidMovesError,
   isSeasonOver,
   makePick,
+  offseasonScoutOf,
   proposedMoves,
   runDraft,
   runReSigning,
@@ -65,7 +66,10 @@ describe('the draft room', () => {
     for (;;) {
       room = draftUntil(room, clubId)
       if (!draftClock(room)) break
-      room = makePick(room, clubId, assistantRanking(room.draftClass)[0]!.id)
+      // The prospect the assistant would take, as the Club sees the class (ADR-035).
+      const scout = offseasonScoutOf(room)
+      const seen = room.draftClass.map((p) => scout.seen(clubId, p))
+      room = makePick(room, clubId, assistantRanking(seen)[0]!.id)
     }
     const done = runDraft(room)
     const atOnce = runDraft(off)
