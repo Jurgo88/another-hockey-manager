@@ -83,6 +83,34 @@ function drawTerm(rules: CapRules, third: number, age: number, rng: Rng): number
   return 1
 }
 
+/**
+ * How far a new contract's price is stretched from the measured curve around its
+ * mean (#156). The measured mean of a tenth of role holds contracts signed when
+ * their Players stood elsewhere, so a contract at that mean, signed for the role
+ * a Player has now, flattens the curve over the Seasons: the top third was paid
+ * 5.6-6.1% of the cap against a real 6.7%, the bottom 2.1-2.6% against 1.6%. At
+ * 1 the curve is as measured.
+ *
+ * FITTED in #156 on the eight generated leagues: `stretch` 1.5 above the mean
+ * brings the top thirds to 6.3-6.8% and the league's first-Season payroll from
+ * 85% to 93%; below it the curve stays as measured, since at 1.2 the bottom
+ * tenths already fell to the minimum and the share of regulars paid it rose
+ * from 12% to 17%.
+ */
+export const ASK = { stretch: 1.5, below: 1 }
+
+/**
+ * A tenth's measured mean, stretched around the mean of its group's tenths:
+ * by `ASK.stretch` above it, by `ASK.below` below it, where a stretch soon
+ * reaches the league minimum.
+ */
+function stretchedShare(group: PositionGroup, tenth: number): number {
+  const curve = NHL_CAP_SHARES.byTenth[group]
+  const centre = curve.reduce((sum, share) => sum + share, 0) / curve.length
+  const offset = curve[tenth]! - centre
+  return centre + (offset > 0 ? ASK.stretch : ASK.below) * offset
+}
+
 /** What a regular of this group, tenth and status is paid, as a share of the cap. */
 function capHitOf(
   rules: CapRules,
@@ -90,7 +118,7 @@ function capHitOf(
   tenth: number,
   onExpiry: Contract['onExpiry'],
 ): number {
-  const mean = NHL_CAP_SHARES.byTenth[group][tenth]!
+  const mean = stretchedShare(group, tenth)
   const { entryLevel, restricted, restrictedRatio } = NHL_CAP_SHARES.byThird[thirdOf(tenth)]!
   const unrestricted =
     (mean - entryLevel * rules.entryLevel.capHit) /
@@ -284,7 +312,7 @@ export function drawBudget(rules: CapRules, rng: Rng): number | undefined {
  * roster file carries is kept.
  */
 export function openingContracts(rules: CapRules, clubs: readonly Club[], rng: Rng): Club[] {
-  const places = placesOf(clubs)
+  const places = placesOf(clubs, openingRole(clubs))
   return clubs.map((club) =>
     withinCap(
       rules,
@@ -298,6 +326,28 @@ export function openingContracts(rules: CapRules, clubs: readonly Club[], rng: R
       ),
     ),
   )
+}
+
+/**
+ * The role a Player is expected to have as a league opens (#156): his place in
+ * his Club's group by level, which slot of its Lineup he takes and so how much
+ * ice time, and only then his level. A third of role is read from ice time, as
+ * the league's pay is measured, so a Club's first Line is priced as the
+ * league's first Lines, not by where its Players rank in the league.
+ */
+function openingRole(clubs: readonly Club[]): (player: Player) => number {
+  const rankInClub = new Map<PlayerId, number>()
+  for (const club of clubs) {
+    const players = [...club.skaters, ...club.goalies, ...farmOf(club)]
+    for (const group of ['forward', 'defence', 'goalie'] as const) {
+      players
+        .filter((player) => positionGroup(player) === group)
+        .sort((a, b) => playerLevel(b) - playerLevel(a) || (a.id < b.id ? -1 : 1))
+        .forEach((player, rank) => rankInClub.set(player.id, rank))
+    }
+  }
+  // A slot is worth more than any level, which only orders a slot's Players.
+  return (player) => -(rankInClub.get(player.id) ?? 0) * 100 + playerLevel(player)
 }
 
 /**

@@ -161,3 +161,38 @@ rises from 87% to 94-97%, and its spread across Clubs falls from 9 pp to 2.5-5
 pp against the measured 7-10 pp, since every Club spends to the cap. The budgets
 of item 7 are what spread it. The assistant keeps 83-94% of expiring restricted
 regulars and 78-81% of unrestricted ones.
+
+## Amendment, 2026-12-04: the floor during a Season (#156)
+
+The floor bound only as a Season started, so a Club could fall below it
+afterwards. Over the eight generated leagues, 81 of 2,560 Club-Seasons ended
+below it, the lowest at 60%. In 65 of them the cause was salary buried on the
+farm. The author asked for the NHL's rule. The 2013 CBA says:
+
+- §50.5(c)(i): "No Club shall, after commencement of the regular season, be
+  permitted to have an Averaged Club Salary that falls below the Lower Limit
+  for that League Year."
+- §50.5(d)(i): Averaged Club Salary is "the entire aggregate amount committed by
+  each Club in a League Year, calculated daily". A Player loaned to the minors
+  counts only above the minimum plus $375,000, as for the Upper Limit.
+- §50.10(d): long-term injury relief is an exception to the Upper Limit only.
+
+As built, as the author chose on 2026-12-04:
+
+- **The Averaged Club Salary is charged day by day beside the cap's**
+  (`floorCharged`). It counts the active Roster, those on long-term injury relief
+  included, the farm above the buried allowance, the Players on waivers and dead
+  money. It does not count a Player called up in an emergency.
+- **The floor binds during the regular Season.** A change is refused when it
+  takes money away and leaves the Season's total below the floor: what has been
+  charged, plus the payroll after the change for the days left. This covers a
+  trade (`belowFloor`, for every Manager, D-04), and a send-down or waiver by the
+  assistant. A Player who needs waivers to go down is counted as lost, as a claim
+  would take him.
+- **The limit on the active Roster comes first.** When every Player who could go
+  down would leave the Club below the floor, the cheapest who goes down without
+  waivers goes. The author chose to leave this residue: in one of eight first
+  Seasons a Club ends at 73.5% after its own claims forced send-downs.
+- **What is measured.** "Lowest Club payroll" is read on the Averaged Club Salary
+  of Season 10, not on the contracts as the Season ends. Over the eight leagues
+  it is now 78.2% at its lowest; on the roster file it is 79.3%.

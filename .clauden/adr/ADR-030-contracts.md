@@ -198,3 +198,31 @@ at 94% (SD 8 pp). `pnpm sim:season --seasons 10` prints payrolls by Season.
   longest. A Club may name its own term; the price follows the status that term
   leaves. A Player beyond the regulars signs at the minimum for a year unless his
   Club names more.
+
+## Amendment, 2026-12-04: the curve stretched, and the opening priced by role (#156)
+
+The measured curve is the mean of each tenth of role, and it holds contracts
+signed when their Players stood elsewhere. A new contract priced at that mean,
+for the role a Player has now, flattened the curve over the Seasons. In Season 1
+the top thirds were paid 4.0-5.8% against a real 6.5-6.8%. As the author chose
+on 2026-12-04:
+
+- **`ASK.stretch` stretches the curve around the mean of its tenths.** It is
+  1.5 above the mean and 1 below it (`ASK.below`), for asks and opening
+  contracts alike. Below the mean a stretch soon reaches the league minimum: at
+  1.2 the share of regulars paid it rose from 12% to 17%. The trade price
+  (`fairCapHit`) keeps the measured curve, what the league pays on average.
+- **A league's opening contracts are priced by the role a Player is expected to
+  have:** his place in his Club's group by level, the slot of its Lineup he takes,
+  and only then his level. They were priced by his level's rank in the league.
+
+Over the eight generated leagues:
+
+- the league's payroll in Season 1 rises from 85% to 93%;
+- the top thirds are 6.3%, 6.8% and 4.7%;
+- every third holds within 15% from Season 1 to Season 10.
+
+The middle third stays low, at 2.6% and 2.7% against 3.2% and 3.6%. Called-up
+and claimed Players paid the minimum fill 15-22% of the middle roles. It is
+reported until 9c, with the market. The share of regulars at the minimum rises
+over the Seasons, to 16% in Season 10, also the market's.

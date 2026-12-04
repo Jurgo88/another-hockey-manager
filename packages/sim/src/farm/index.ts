@@ -186,6 +186,11 @@ export interface FarmDay {
   free: (playerId: PlayerId) => boolean
   /** Whether the cap allows the active Roster with these called up and these sent down (ADR-031). */
   affords: (calledUp: readonly Player[], sentDown: readonly Player[]) => boolean
+  /**
+   * Whether the Club stays at or above the floor with these sent down (CBA
+   * 50.5(c)(i), #156). Left out, it always does.
+   */
+  keepsFloor?: (sentDown: readonly Player[]) => boolean
   /** The most a Player called up in a roster emergency may be paid, as a share of the cap. */
   emergencyCapHit: number
   /** From the trade deadline on (CBA 13.12(j)-(n)): what is left of the Club's regular call-ups. */
@@ -245,11 +250,34 @@ export function farmMoves(
   // Back from Injured Reserve: the active Roster down to its limit.
   while (counted() > rules.activeMax) {
     const surplus = GROUPS.filter((g) => fit(g).length > ACTIVE_GROUPS[g])
-    const candidates = surplus
+    const eligible = surplus
       .flatMap((g) => fit(g))
       .filter((p) => !day.deadline || day.deadline.mayGoDown(p.id))
       .sort(rank)
-    const weakest = candidates.filter((p) => day.free(p.id)).at(-1) ?? candidates.at(-1)
+    // One who leaves the Club at or above the floor, while there is one. The
+    // limit on the active Roster comes first: with nobody who does, the one whose
+    // going costs the floor least, who goes down without waivers and is paid
+    // least, so no claim can take a salary away.
+    const sentDown = () =>
+      moves
+        .filter((m) => m.kind === 'sentDown')
+        .map((m) => contractedOf(club).find((p) => p.id === m.playerId)!)
+    const keeping = day.keepsFloor
+      ? eligible.filter((p) => day.keepsFloor!([...sentDown(), p]))
+      : eligible
+    const hit = (p: Player) => p.contract?.capHit ?? 0
+    const cheapest = [...eligible].sort(
+      (a, b) =>
+        Number(day.free(b.id)) - Number(day.free(a.id)) ||
+        hit(a) - hit(b) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
+    const weakest =
+      keeping.length > 0
+        ? (keeping.filter((p) => day.free(p.id)).at(-1) ?? keeping.at(-1))
+        : day.keepsFloor
+          ? cheapest[0]
+          : (eligible.filter((p) => day.free(p.id)).at(-1) ?? eligible.at(-1))
     if (!weakest) break
     moves.push({ clubId: club.id, playerId: weakest.id, kind: 'sentDown' })
     active = active.filter((p) => p.id !== weakest.id)

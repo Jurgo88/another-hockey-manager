@@ -8,6 +8,7 @@ import { simulateFixture } from '../engine/simulate.js'
 import {
   advanceDay,
   clubsHolding,
+  averagedClubSalaries,
   isRegularSeasonOver,
   isSeasonOver,
   nextSeason,
@@ -158,6 +159,11 @@ export interface SimulatedRun {
   openingContracts: readonly (readonly RosterContract[])[]
   /** Each Season's dead money by Club, oldest first (#129). */
   deadMoney: readonly Readonly<Record<ClubId, number>>[]
+  /**
+   * Each Season's Averaged Club Salary by Club over its regular Season, oldest
+   * first: what the floor is held against (CBA 50.5(d)(i), #156).
+   */
+  averagedSalaries: readonly Readonly<Record<ClubId, number>>[]
 }
 
 /** Several Seasons in a row from one seed, each played to its champion (#85). */
@@ -174,6 +180,7 @@ export async function simulateSeasons(
   const contracts: RosterContract[][] = []
   const openingContracts: RosterContract[][] = []
   const deadMoney: Record<ClubId, number>[] = []
+  const averagedSalaries: Record<ClubId, number>[] = []
   for (;;) {
     openingContracts.push(contractsOf(state))
     const fixtures: Fixture[] = []
@@ -189,6 +196,7 @@ export async function simulateSeasons(
     }
     const clubs = clubsHolding(state)
     const lineups = new Map(Object.entries(state.lineups))
+    averagedSalaries.push(averagedClubSalaries(state))
     while (!isSeasonOver(state)) state = advanceDay(state).state
     // Everyone a Club holds, its farm too (ADR-036).
     for (const club of clubsHolding(state)) {
@@ -203,7 +211,16 @@ export async function simulateSeasons(
     contracts.push(contractsOf(state))
     if (state.year === count) {
       const last = { clubs, lineups, fixtures, matches, season: foldSeason(matches) }
-      return { clubs: state.clubs, last, players, seasons, contracts, openingContracts, deadMoney }
+      return {
+        clubs: state.clubs,
+        last,
+        players,
+        seasons,
+        contracts,
+        openingContracts,
+        deadMoney,
+        averagedSalaries,
+      }
     }
     state = nextSeason(state)
   }

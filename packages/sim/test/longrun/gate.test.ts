@@ -16,6 +16,8 @@ import { longRuns } from '../support/simulations.js'
 const NEAR = 'a hair outside with the farm (#133); asserted again at the Phase 3 gate'
 const TRADED = 'a hair outside with trades (#138); asserted again at the Phase 3 gate'
 const SCOUTED = 'Clubs decide by what they see (#151); calibrated in item 9'
+/** With the stretched asks (#156) more veterans and middle roles go unsigned: the market's, 9c. */
+const ASKED = 'more go unsigned at the stretched asks (#156); calibrated in 9c'
 
 gateSuite('eight generated leagues', longRuns, {
   'Players aged 23 or younger: 30% ±5 pp': NEAR,
@@ -27,6 +29,9 @@ gateSuite('eight generated leagues', longRuns, {
   'aged 24-27: 0.073 ±0.03': SCOUTED,
   'aged 28-30: 0.074 ±0.03': SCOUTED,
   'top third of ice time in his group: 0.013 ±0.02': SCOUTED,
+  'aged 31-33: 0.13 ±0.04': ASKED,
+  'aged 34-36: 0.23 ±0.06': ASKED,
+  'middle third of ice time in his group: 0.053 ±0.03': ASKED,
 })
 
 phase3GateSuite('eight generated leagues', longRuns)

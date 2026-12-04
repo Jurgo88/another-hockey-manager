@@ -457,6 +457,8 @@ describe('waivers during a Season (CBA 13.2-13.19)', () => {
         Object.keys(base.attributes).map((k) => [k, strength]),
       ) as unknown as typeof base.attributes,
       service: { signedAt: 22, seasons: 6, games: 300 },
+      // Paid the minimum, so any Club in the order can afford him.
+      contract: { ...base.contract!, capHit: start.capRules.minimum },
     }
     const state: SeasonState = {
       ...start,

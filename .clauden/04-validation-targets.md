@@ -697,6 +697,36 @@ the Season before ended, or that replaced one in its last Season. Club strength
 is the mean level of a Club's 12 best forwards, 6 best defencemen and best
 Goalie as the Season ends.
 
+**After money (#156).** The floor binds during a Season (ADR-031 amendment).
+New contracts are priced on a curve stretched above its mean, and a league's
+opening contracts by role (ADR-030 amendment). "Lowest Club payroll" is read on
+the Averaged Club Salary of Season 10. Over the eight generated leagues:
+
+| Row | Before | After |
+| --- | --- | --- |
+| League payroll, Season 1 / Season 10 | 85.3% / 94.4% | 92.9% / 97.0% |
+| Lowest Club payroll, Season 10 | 65.8% | 78.2% |
+| Forwards, top / middle / bottom third, Season 1 | 5.27 / 2.58 / 2.17% | 6.28 / 2.62 / 2.12% |
+| Defencemen, top / middle / bottom third, Season 1 | 5.79 / 2.58 / 1.99% | 6.82 / 2.73 / 1.84% |
+| Goalies, top / middle / bottom third, Season 1 | 4.01 / 3.53 / 2.51% | 4.68 / 3.72 / 3.04% |
+| Season 10 against Season 1, the nine thirds | -2.7% to +21.4% | -6.4% to +13.6% |
+| Regulars at the minimum, Seasons 1 and 10 | 11.5%, 13.6% | 12.4%, 15.9% |
+| Club strength SD, Season 10 against Season 1 | ×0.63 | ×0.59 |
+| Restricted / unrestricted regulars re-signed | 61.0 / 46.2% | 53.8 / 40.6% |
+
+The roster file keeps its real contracts in Season 1. Its lowest Averaged Club
+Salary in Season 10 is 79.3%.
+
+Still outside, all reported:
+
+- **9c, the market:**
+  - the middle thirds of forwards and defencemen;
+  - the share at the minimum in Season 10;
+  - re-signing;
+  - leaving aged 31-36 and in the middle third, where more go unsigned at the
+    stretched asks.
+- **9e:** Club strength.
+
 ## Tier 3 - Tactics are not placebos
 
 Each dial must have a measurable, directionally correct effect. Method: hold
