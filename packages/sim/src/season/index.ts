@@ -230,6 +230,13 @@ export interface SeasonState {
   regularSeason: { first: number; last: number }
   /** What each Club has been charged against the cap so far this regular Season, as a share of it. */
   capCharged: Readonly<Record<ClubId, number>>
+  /**
+   * What each Club's Averaged Club Salary has come to so far this regular
+   * Season, as a share of the cap, charged with the cap's (CBA 50.5(d)(i), #156):
+   * those on long-term injury relief count, as the relief is from the Upper
+   * Limit only; an emergency call-up does not. Held against the floor.
+   */
+  floorCharged: Readonly<Record<ClubId, number>>
   /** The last day charged. */
   capChargedTo: number
   /** Those out long enough for long-term injury relief: they count nothing while out (ADR-031). */
@@ -647,6 +654,7 @@ export type UncontractedSeason = Omit<
   | 'priorStandings'
   | 'regularSeason'
   | 'capCharged'
+  | 'floorCharged'
   | 'capChargedTo'
   | 'longTermInjured'
   | 'capExempt'
@@ -673,6 +681,7 @@ export type UncontractedSeason = Omit<
   priorStandings?: SeasonState['priorStandings']
   regularSeason?: SeasonState['regularSeason']
   capCharged?: SeasonState['capCharged']
+  floorCharged?: SeasonState['floorCharged']
   capChargedTo?: number
   longTermInjured?: SeasonState['longTermInjured']
   capExempt?: SeasonState['capExempt']
@@ -706,6 +715,7 @@ export function contractedSeason(state: UncontractedSeason): SeasonState {
     state.farmRules !== undefined &&
     state.waivers !== undefined &&
     state.capCharged !== undefined &&
+    state.floorCharged !== undefined &&
     state.recalled !== undefined &&
     state.capRules.entryLevel?.slide !== undefined &&
     state.farmRules.loanedUntil !== undefined &&
@@ -743,6 +753,8 @@ export function contractedSeason(state: UncontractedSeason): SeasonState {
     // payroll as it stands, on the next day played.
     regularSeason: state.regularSeason ?? regularSeasonOf(state),
     capCharged: state.capCharged ?? {},
+    // Stored before the floor was held during a Season (#156): what the cap was charged.
+    floorCharged: state.floorCharged ?? state.capCharged ?? {},
     capChargedTo: state.capChargedTo ?? state.fixtures[0]!.day - 1,
     longTermInjured: state.longTermInjured ?? {},
     capExempt: state.capExempt ?? {},
@@ -2175,6 +2187,7 @@ function freshSeason(seed: number, structure: CompetitionStructure, year: number
     fixtures,
     regularSeason: { first, last: fixtures.at(-1)!.day },
     capCharged: {},
+    floorCharged: {},
     capChargedTo: first - 1,
     capExempt: {},
     recalled: {},
@@ -2733,17 +2746,27 @@ function withFarmMoves(state: SeasonState, day: number): { state: SeasonState; m
     const out = (id: PlayerId) => daysOut(state, id, day) > 0
     const injuredReserve = (id: PlayerId) => id in state.injuredReserve
     const free = (id: PlayerId) => goesDownFree(state, playerOf(club, id), day)
-    const affords = (calledUp: readonly Player[], sentDown: readonly Player[]) => {
-      const ids = (ps: readonly Player[]) => new Set(ps.map((p) => p.id))
+    const ids = (ps: readonly Player[]) => new Set(ps.map((p) => p.id))
+    const activeAfter = (calledUp: readonly Player[], sentDown: readonly Player[]) => {
       const up = ids(calledUp)
       const down = ids(sentDown)
-      const active = new Set(
-        [...club.skaters, ...club.goalies, ...calledUp]
-          .map((p) => p.id)
-          .filter((id) => !down.has(id) || up.has(id)),
+      return withActive(
+        club,
+        new Set(
+          [...club.skaters, ...club.goalies, ...calledUp]
+            .map((p) => p.id)
+            .filter((id) => !down.has(id) || up.has(id)),
+        ),
       )
-      return fitsToday(state, club, withActive(club, active), day)
     }
+    // At or above the floor (CBA 50.5(c)(i), #156), taking one who needs waivers
+    // to go down as lost, as a claim would take him.
+    const floorHolds = (calledUp: readonly Player[], sentDown: readonly Player[]) => {
+      const gone = new Set(sentDown.filter((p) => !free(p.id)).map((p) => p.id))
+      return keepsFloor(state, club, withoutPlayers(activeAfter(calledUp, sentDown), gone), day)
+    }
+    const affords = (calledUp: readonly Player[], sentDown: readonly Player[]) =>
+      fitsToday(state, club, activeAfter(calledUp, sentDown), day) && floorHolds(calledUp, sentDown)
     const mayRecall = (id: PlayerId) => !awaiting || !(id in awaiting)
     // The Club moves its Players by what it sees of them (ADR-035), its form
     // swaps by merit as it sees them.
@@ -2755,6 +2778,7 @@ function withFarmMoves(state: SeasonState, day: number): { state: SeasonState; m
         injuredReserve,
         free,
         affords,
+        keepsFloor: (sentDown) => floorHolds([], sentDown),
         emergencyCapHit: state.capRules.rosterEmergency.maxCapHit,
         ...(afterDeadline(state, day) ? { deadline: deadlineDay(state, club) } : {}),
         ...(awaiting ? { mayRecall } : {}),
@@ -2883,20 +2907,82 @@ export function countedPayroll(state: SeasonState, club: Club): number {
   return active + farm + waived + deadCharge(state.deadMoney[club.id])
 }
 
-/** The state with every Club charged its counted payroll for each day of the regular Season up to `day`. */
+/**
+ * A Club's payroll as its Averaged Club Salary counts it on a day of the regular
+ * Season (CBA 50.5(d)(i)(B), #156): its active Roster but those called up in an
+ * emergency, those on long-term injury relief included, its farm above the
+ * buried allowance, the Players it has on waivers, and its dead money. What the
+ * floor is held against.
+ */
+export function floorPayroll(state: SeasonState, club: Club): number {
+  const hit = (p: Player) => p.contract?.capHit ?? 0
+  const active = [...club.skaters, ...club.goalies]
+    .filter((p) => !(p.id in state.capExempt))
+    .reduce((sum, p) => sum + hit(p), 0)
+  const farm = farmOf(club).reduce((sum, p) => sum + Math.max(0, hit(p) - state.capRules.buried), 0)
+  const waived = state.waivers
+    .filter((w) => w.clubId === club.id)
+    .reduce((sum, w) => sum + hit(w.player), 0)
+  return active + farm + waived + deadCharge(state.deadMoney[club.id])
+}
+
+/**
+ * The state with every Club charged, for each day of the regular Season up to
+ * `day`, its counted payroll against the cap and its Averaged Club Salary.
+ */
 function chargedThrough(state: SeasonState, day: number): SeasonState {
   const { first, last } = state.regularSeason
   const to = Math.min(day, last)
   if (to <= state.capChargedTo || state.playoffs !== null) return state
   const days = last - first + 1
   const span = to - Math.max(state.capChargedTo, first - 1)
-  const capCharged = Object.fromEntries(
+  const charge = (charged: Readonly<Record<ClubId, number>>, payroll: (club: Club) => number) =>
+    Object.fromEntries(
+      state.clubs.map((club) => [club.id, (charged[club.id] ?? 0) + (payroll(club) * span) / days]),
+    )
+  return {
+    ...state,
+    capCharged: charge(state.capCharged, (club) => countedPayroll(state, club)),
+    floorCharged: charge(state.floorCharged, (club) => floorPayroll(state, club)),
+    capChargedTo: to,
+  }
+}
+
+/**
+ * Each Club's Averaged Club Salary over the whole regular Season, as a share of
+ * the cap (CBA 50.5(d)(i), #156): what the floor is held against, read once the
+ * regular Season is over. Days not yet charged are charged at today's payroll.
+ */
+export function averagedClubSalaries(state: SeasonState): Record<ClubId, number> {
+  const { first, last } = state.regularSeason
+  const days = last - first + 1
+  const span = Math.max(0, last - Math.max(state.capChargedTo, first - 1))
+  return Object.fromEntries(
     state.clubs.map((club) => [
       club.id,
-      (state.capCharged[club.id] ?? 0) + (countedPayroll(state, club) * span) / days,
+      (state.floorCharged[club.id] ?? 0) + (floorPayroll(state, club) * span) / days,
     ]),
   )
-  return { ...state, capCharged, capChargedTo: to }
+}
+
+/**
+ * Whether a change to a Club on `day` keeps it at or above the floor (CBA
+ * 50.5(c)(i), #156): its Averaged Club Salary so far, plus its payroll after the
+ * change for the days left of the regular Season, reaches the floor, or the
+ * change takes nothing away. Held after the regular Season starts, not in the
+ * playoffs.
+ */
+function keepsFloor(state: SeasonState, club: Club, after: Club, day: number): boolean {
+  if (state.playoffs !== null) return true
+  const { first, last } = state.regularSeason
+  const days = last - first + 1
+  const left = Math.max(0, last - Math.max(day, first) + 1) / days
+  const charged = chargedThrough(state, day - 1).floorCharged[club.id] ?? 0
+  const before = floorPayroll(state, club)
+  const then = floorPayroll(state, after)
+  return (
+    then >= before - CAP_EPSILON || charged + then * left >= state.capRules.lowerLimit - CAP_EPSILON
+  )
 }
 
 /**
@@ -4085,6 +4171,10 @@ export function tradeViolations(
     if (broken === 'overCap') violations.push({ kind: 'overCap', clubId: s.clubId })
     if (broken === 'overBudget') {
       violations.push({ kind: 'overBudget', clubId: s.clubId, budget: budgetOf(before) })
+    }
+    // Nor below the floor (CBA 50.5(c)(i), #156).
+    if (!keepsFloor(state, before, club, day)) {
+      violations.push({ kind: 'belowFloor', clubId: s.clubId })
     }
   }
   return violations

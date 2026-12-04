@@ -289,7 +289,13 @@ describe('the phase between Seasons', () => {
   })
 
   it('develops prospects and Players, removes those who left, and makes everyone a year older', () => {
-    const before = new Map(ended.clubs.flatMap(everyone).map((p) => [p.id, p]))
+    // Everyone a Club held as the Season ended, those still on waivers too (ADR-036).
+    const before = new Map(
+      [...ended.clubs.flatMap(everyone), ...ended.waivers.map((w) => w.player)].map((p) => [
+        p.id,
+        p,
+      ]),
+    )
     const gone = new Set(off.departures.map((d) => d.playerId))
     for (const club of off.clubs) {
       for (const player of everyone(club)) {
