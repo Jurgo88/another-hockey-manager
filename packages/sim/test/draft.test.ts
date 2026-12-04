@@ -16,6 +16,7 @@ import {
   applyMoves,
   assistantMoves,
   assistantRanking,
+  continuePicks,
   drawLottery,
   fillLevel,
   generateClass,
@@ -33,6 +34,7 @@ import {
   InvalidMovesError,
   isSeasonOver,
   nextSeason,
+  offseasonScoutOf,
   proposedMoves,
   rosterGaps,
   runDraft,
@@ -191,6 +193,19 @@ describe('the picks', () => {
     expect(picks[5]).toMatchObject({ clubId: 'a', playerId: later })
   })
 
+  it('rank the class as the Club on the clock sees it, and take the prospect as he is (ADR-035)', () => {
+    const ranked = assistantRanking(draftClass)
+    const last = ranked.at(-1)!
+    // Club b sees the class's last as its best; nobody else does.
+    const view = (clubId: string, player: Player): Player =>
+      clubId === 'b' && player.id === last.id ? { ...player, potential: 20 } : player
+    const { picks, prospects } = continuePicks(format, 3, order, draftClass, {}, [], undefined, undefined, view)
+    expect(picks[0]!.playerId).toBe(ranked[0]!.id)
+    expect(picks[1]).toMatchObject({ clubId: 'b', playerId: last.id })
+    expect(picks[2]!.playerId).toBe(ranked[1]!.id)
+    expect(prospects.find((p) => p.player.id === last.id)!.player.potential).toBe(last.potential)
+  })
+
   it('rank prospects of every group by how far their potential sits above a fill', () => {
     const ranked = assistantRanking(draftClass)
     const tops = ranked.map((p) => aboveFill(p.potential, positionGroup(p)))
@@ -325,11 +340,14 @@ describe('the phase between Seasons', () => {
       const { joined, released } = applyMoves(club, drafted.prospects, moves, LIMITS.loanedUntil)
       callUps += joined.length
       releases += released.length
-      // Every release makes room for a prospect expected to be at least as good, at the same natural position.
+      // Every release makes room for a prospect expected to be at least as good,
+      // as the Club sees them (ADR-035), at the same natural position.
+      const scout = offseasonScoutOf(drafted)
+      const outlook = (p: Player) => expectedLevel(scout.seen(club.id, { ...p, clubId: club.id }))
       const unmatched = [...joined]
       for (const player of released) {
         const at = unmatched.findIndex(
-          (p) => naturalOf(p) === naturalOf(player) && expectedLevel(p) >= expectedLevel(player),
+          (p) => naturalOf(p) === naturalOf(player) && outlook(p) >= outlook(player),
         )
         expect(at).toBeGreaterThanOrEqual(0)
         unmatched.splice(at, 1)
@@ -344,12 +362,12 @@ describe('the phase between Seasons', () => {
       for (const player of unmatched) {
         const at = gaps.indexOf(naturalOf(player))
         if (at >= 0) gaps.splice(at, 1)
-        else expect(expectedLevel(player)).toBeGreaterThanOrEqual(fillLevel(positionGroup(player)))
+        else expect(outlook(player)).toBeGreaterThanOrEqual(fillLevel(positionGroup(player)))
       }
       for (const id of moves.signings ?? []) {
         const player = drafted.prospects.find((p) => p.player.id === id)!.player
         expect(player.age).toBeLessThan(LIMITS.loanedUntil)
-        expect(expectedLevel(player)).toBeGreaterThanOrEqual(fillLevel(positionGroup(player)))
+        expect(outlook(player)).toBeGreaterThanOrEqual(fillLevel(positionGroup(player)))
       }
     }
     expect(callUps).toBeGreaterThan(5)

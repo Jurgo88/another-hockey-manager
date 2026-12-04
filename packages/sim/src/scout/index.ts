@@ -132,15 +132,31 @@ const keysOf = (player: Player): readonly string[] =>
 
 const clampToScale = (value: number) => Math.max(ATTRIBUTE_MIN, Math.min(ATTRIBUTE_MAX, value))
 
+/** The errors drawn over each scouting state, by seed, Club and Player: pure, so kept. */
+const banks = new WeakMap<ScoutingState, Map<string, readonly number[]>>()
+
 /**
  * Every Club's view of the Players of one run at one moment, computed when
  * asked and kept (ADR-035): a caller makes one for a day, or a round between
  * Seasons, and asks it as often as it likes.
  */
 export class Scout {
-  private readonly views = new Map<string, PlayerView>()
+  private readonly views = new WeakMap<Player, Map<ClubId, PlayerView>>()
+  private readonly estimated = new WeakMap<PlayerView, Readonly<Record<string, number>>>()
+  private readonly errors: Map<string, readonly number[]>
 
-  constructor(private readonly input: ScoutInput) {}
+  constructor(private readonly input: ScoutInput) {
+    // The errors never change while the scouting state stands, so every Scout
+    // over it shares them: a Season's days ask the same of thousands of Players.
+    let bank = banks.get(input.scouting)
+    if (!bank) banks.set(input.scouting, (bank = new Map<string, readonly number[]>()))
+    this.errors = bank
+  }
+
+  /** The run whose Players it sees. */
+  get seed(): number {
+    return this.input.seed
+  }
 
   /**
    * How much `clubId` has observed a Player (ADR-035): every league Fixture he
@@ -156,11 +172,13 @@ export class Scout {
 
   /** `clubId`'s view of a Player. */
   view(clubId: ClubId, player: Player): PlayerView {
-    const key = `${clubId}|${player.id}`
-    const known = this.views.get(key)
+    // Kept by the Player as he is: a copy of him, traded or signed, is seen again.
+    let byClub = this.views.get(player)
+    if (!byClub) this.views.set(player, (byClub = new Map<ClubId, PlayerView>()))
+    const known = byClub.get(clubId)
     if (known) return known
     const view = this.computed(clubId, player)
-    this.views.set(key, view)
+    byClub.set(clubId, view)
     return view
   }
 
@@ -171,35 +189,44 @@ export class Scout {
    */
   seen<P extends Player>(clubId: ClubId, player: P): P {
     const view = this.view(clubId, player)
-    const attributes = Object.fromEntries(
-      Object.entries(view.attributes).map(([key, estimate]) => [key, estimate.value]),
-    )
+    const attributes = this.estimated.get(view)!
     return { ...player, attributes, potential: view.potential.value }
   }
 
   private computed(clubId: ClubId, player: Player): PlayerView {
     const observed = this.observed(clubId, player)
     const keys = keysOf(player)
-    const errors = errorsOf(this.input.seed, clubId, player.id, keys.length + 1)
+    // By how many too: a generated fill's id may name a Goalie in one run of the
+    // phase between Seasons and a Skater in another.
+    const count = keys.length + 1
+    const errorKey = `${this.input.seed}|${clubId}|${player.id}|${count}`
+    let errors = this.errors.get(errorKey)
+    if (!errors) {
+      errors = errorsOf(this.input.seed, clubId, player.id, count)
+      this.errors.set(errorKey, errors)
+    }
     const provenance = player.provenance as
       Readonly<Record<string, AttributeProvenance>> | undefined
     const values = player.attributes as unknown as Readonly<Record<string, number>>
-    const attributes = Object.fromEntries(
-      keys.map((key, i) => {
-        const start = provenance?.[key]?.confidence ?? DEFAULT_CONFIDENCE.generated
-        const spread = spreadAt(confidenceAfter(start, observed))
-        return [key, { value: clampToScale(values[key]! + errors[i]! * spread), spread }]
-      }),
-    )
-    const spread = Math.max(
-      spreadAt(confidenceAfter(SCOUTING.potentialConfidence, observed)),
-      this.input.drift(player),
-    )
+    // confidenceAfter for every attribute, with e^(-s/scale) worked out once.
+    const decay = expNeg(observed / SCOUTING.scale)
+    const spreadFrom = (start: number) => spreadAt(1 - (1 - start) * decay)
+    const attributes: Record<string, Estimate> = {}
+    const estimated: Record<string, number> = {}
+    keys.forEach((key, i) => {
+      const spread = spreadFrom(provenance?.[key]?.confidence ?? DEFAULT_CONFIDENCE.generated)
+      const value = clampToScale(values[key]! + errors[i]! * spread)
+      attributes[key] = { value, spread }
+      estimated[key] = value
+    })
+    const spread = Math.max(spreadFrom(SCOUTING.potentialConfidence), this.input.drift(player))
     const potential = {
       value: clampToScale(player.potential + errors[keys.length]! * spread),
       spread,
     }
-    return { attributes, potential, observed }
+    const view = { attributes, potential, observed }
+    this.estimated.set(view, estimated)
+    return view
   }
 }
 

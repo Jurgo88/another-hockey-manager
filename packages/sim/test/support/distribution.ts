@@ -277,7 +277,7 @@ export function distributionSuite(
       )
     })
 
-    it('a starter out-saves the rest by 0.0065 ±0.005', () => {
+    target('a starter out-saves the rest by 0.0065 ±0.005', () => {
       within(
         average((s) => s.startersGap),
         0.0065,

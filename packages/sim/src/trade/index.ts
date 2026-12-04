@@ -18,8 +18,8 @@ import { fairCapHit, regularsOf } from '../generate/contracts.js'
 /**
  * Trades (ADR-033): what a trade is worth to each Club, and the trades the
  * assistant proposes and accepts, the same for every Club (D-04). Every value is
- * read through the Club's view of a Player, the truth until scouting (item 8,
- * ADR-035), and is a share of the cap. Imports domain, develop, draft, farm and
+ * read through the Club's view of a Player, its estimate of him (ADR-035), and
+ * is a share of the cap. Imports domain, develop, draft, farm and
  * generate; the Season decides when trades happen and applies them.
  */
 
@@ -91,7 +91,7 @@ export interface TradeContext {
   rules: CapRules
   clubs: readonly Club[]
   prospects: readonly Prospect[]
-  /** A Club's view of a Player (ADR-035): the truth until scouting. */
+  /** A Club's view of a Player (ADR-035): its estimate of him. */
   view: (clubId: ClubId, player: Player) => Player
   /** Clubs with the same key see every Player alike, so what is read of him is read once. */
   viewKey: (clubId: ClubId) => string

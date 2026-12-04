@@ -225,8 +225,16 @@ export interface DeadlineDay {
  * Player called up since it goes back down, when the Roster is above the limit
  * it had, and a call-up other than an emergency one takes one of the regular
  * call-ups left (13.12(l)).
+ *
+ * `rank` orders Players best first: by level unless the caller orders them by
+ * what the Club sees (ADR-035). It is asked only on a day something must move.
  */
-export function farmMoves(club: Club, rules: FarmRules, day: FarmDay): FarmMove[] {
+export function farmMoves(
+  club: Club,
+  rules: FarmRules,
+  day: FarmDay,
+  rank: (a: Player, b: Player) => number = byLevel,
+): FarmMove[] {
   const moves: FarmMove[] = []
   let active = [...club.skaters, ...club.goalies]
   let farm = [...farmOf(club)]
@@ -240,7 +248,7 @@ export function farmMoves(club: Club, rules: FarmRules, day: FarmDay): FarmMove[
     const candidates = surplus
       .flatMap((g) => fit(g))
       .filter((p) => !day.deadline || day.deadline.mayGoDown(p.id))
-      .sort(byLevel)
+      .sort(rank)
     const weakest = candidates.filter((p) => day.free(p.id)).at(-1) ?? candidates.at(-1)
     if (!weakest) break
     moves.push({ clubId: club.id, playerId: weakest.id, kind: 'sentDown' })
@@ -266,7 +274,7 @@ export function farmMoves(club: Club, rules: FarmRules, day: FarmDay): FarmMove[
             !day.out(p.id) &&
             (emergency || !day.mayRecall || day.mayRecall(p.id)),
         )
-        .sort(byLevel)
+        .sort(rank)
       const lacking = new Set(
         (Object.entries(DRESSING_MINIMUM) as [NaturalPosition, number][])
           .filter(

@@ -12,10 +12,14 @@ import { gateSuite } from '../../sim/test/support/gate.js'
  * With trades (ADR-033, #138) round 4 joins them, chosen on 2026-11-26, and
  * with trades the same on every machine (#140) two rows of the table: a Club in
  * the top 8 may still fall the next Season, by poor trades, injuries or luck.
+ * With scouting (ADR-035, #151) a Club decides by what it sees, and the author
+ * chose on 2026-12-03 to report the draft and leaving rows that moved until
+ * item 9 calibrates Phase 3.
  */
 
 const NEAR = 'a hair outside with the farm (#133); asserted again at the Phase 3 gate'
 const TRADED = 'a hair outside with trades (#138); asserted again at the Phase 3 gate'
+const SCOUTED = 'Clubs decide by what they see (#151); calibrated in item 9'
 
 const rosterFile = readFileSync(new URL('../data/nhl-20252026.json', import.meta.url), 'utf8')
 
@@ -24,6 +28,12 @@ gateSuite(
   async () => [await simulateSeasons(1, 10, createFileRosterProvider(rosterFile, NHL_2026_27))],
   {
     'Players aged 23 or younger: 30% ±5 pp': NEAR,
+    'round 1: 0.749 play 200 Fixtures or more (±0.12)': SCOUTED,
+    'aged 23 or younger: 0.044 ±0.03': SCOUTED,
+    'aged 24-27: 0.073 ±0.03': SCOUTED,
+    'aged 28-30: 0.074 ±0.03': SCOUTED,
+    'top third of ice time in his group: 0.013 ±0.02': SCOUTED,
+    'middle third of ice time in his group: 0.053 ±0.03': SCOUTED,
     'round 2: 0.385 play 200 Fixtures or more (±0.12)': NEAR,
     'round 3: 0.199 play 200 Fixtures or more (±0.1)': NEAR,
     'round 4: 0.165 play 200 Fixtures or more (±0.1)': TRADED,

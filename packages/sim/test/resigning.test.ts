@@ -14,6 +14,7 @@ import {
   expiringPlayers,
   InvalidReSigningsError,
   isSeasonOver,
+  offseasonScoutOf,
   proposedReSignings,
   reSigningNoticesOf,
   reSigningViolations,
@@ -118,13 +119,14 @@ describe('the re-signing window', () => {
     expect(window.expiring[most!.id]!.rank).toBeLessThan(window.expiring[least!.id]!.rank)
   })
 
-  it('has the assistant re-sign the best a Season ahead while they fit under the cap (D-04)', () => {
+  it('has the assistant re-sign the best a Season ahead, as the Club sees them, while they fit under the cap (D-04)', () => {
     const closed = runReSigning(window)
     expect(closed.phase).toBe('roster')
+    const scout = offseasonScoutOf(window)
     for (const club of window.clubs) {
       const proposal = proposedReSignings(window, club.id)
       const expiring = expiringPlayers(window, club.id)
-      const level = new Map(expiring.map((p) => [p.id, expectedLevel(p)]))
+      const level = new Map(expiring.map((p) => [p.id, expectedLevel(scout.seen(club.id, p))]))
       const levels = proposal.map((r) => level.get(r.playerId)!)
       expect(levels).toEqual([...levels].sort((x, y) => y - x))
       const after = closed.clubs.find((c) => c.id === club.id)!
