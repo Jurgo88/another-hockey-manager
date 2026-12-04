@@ -3022,10 +3022,25 @@ function settledWaivers(
     Object.entries(state.claims).map(([id, list]) => [id, list.filter((p) => !settled.has(p))]),
   )
   const claimed = moves.filter((m) => m.kind === 'claimed')
+  // A Player claimed away leaves his old Club's declared Lineup, as a traded one does (FR-27).
+  const lineups = { ...state.lineups }
+  for (const move of claimed) {
+    if (move.kind !== 'claimed') continue
+    const declared = lineups[move.fromClubId]
+    if (!declared || !dressed(declared).includes(move.playerId)) continue
+    const old = clubs.find((c) => c.id === move.fromClubId)!
+    // Only he leaves it: whoever else is off the active Roster today keeps his place.
+    lineups[move.fromClubId] = withoutInjured(
+      seenClub(scout, old),
+      declared,
+      new Set([move.playerId]),
+    )
+  }
   return {
     state: {
       ...state,
       clubs,
+      lineups,
       waivers: state.waivers.filter((w) => !settled.has(w.player.id)),
       cleared,
       claims,

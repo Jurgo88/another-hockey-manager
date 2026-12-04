@@ -443,6 +443,10 @@ describe('service a Season on', () => {
 
 describe('waivers during a Season (CBA 13.2-13.19)', () => {
   const firstDay = () => start.fixtures[0]!.day
+  const dressedIds = (lineup: SeasonState['lineups'][string]): PlayerId[] => [
+    ...lineup.lines.flatMap((l) => [l.leftWing, l.centre, l.rightWing]),
+    ...lineup.pairings.flatMap((p) => [p.leftDefence, p.rightDefence]),
+  ]
   /** A Club's best forward, made a veteran who needs waivers, put on them by his Club. */
   const onWaivers = (strength: number): { state: SeasonState; player: Player; from: string } => {
     const club = start.clubs[0]!
@@ -479,6 +483,9 @@ describe('waivers during a Season (CBA 13.2-13.19)', () => {
     expect(taken.clubId).toBe(claimer.id)
     expect(taken.contract).toEqual(player.contract)
     expect(played.state.waivers).toEqual([])
+    // He leaves his old Club's declared Lineup, as a traded Player does (FR-27).
+    expect(dressedIds(state.lineups[from]!)).toContain(player.id)
+    expect(dressedIds(played.state.lineups[from]!)).not.toContain(player.id)
     // Both Clubs are told.
     expect(noticesOf(state, played, claimer.id)).toContainEqual({
       kind: 'claimed',
