@@ -166,3 +166,70 @@ decision reads the view yet, so a run is the same as before, result for result.
 - **Cost.** A `Scout` computes a view when asked and keeps it, one Scout for
   each day of a Season or step between Seasons. Three Seasons take the same
   time as before.
+
+## Amendment, 2026-12-03: decisions read the view (#151)
+
+8b moves every assistant decision onto the deciding Club's view. A decision
+reads the Players as the Club sees them, and answers with ids. What the Season
+keeps is always the Players as they are, so a run with no error on any view is
+the same as before, result for result. This was checked.
+
+- **What reads the view.** Each decision reads the view of the Club that makes
+  it. That covers:
+  - draft picks. The assistant ranks the class as the Club on the clock sees it,
+    once per Club, and takes the prospect as he is.
+  - call-ups, releases and signings between Seasons;
+  - re-signings, and offers to free agents;
+  - trades. `TradeContext.view` is the Club's view, and `viewKey` is the Club.
+  - waiver claims, at camp and during a Season;
+  - the active Roster a Club picks as a Season starts, and the Players kept on
+    an affiliate's minor-league contracts;
+  - call-ups and send-downs during a Season, and swaps for form. A Player's
+    merit is his level as his own Club sees him.
+  - Lineups, stand-ins for whoever is out, the playoff Lineup under the cap, a
+    traded Player's place, and an affiliate's Lineup as the parent Club sees it.
+- **What keeps the truth.**
+  - the engine (D-01), and a free agent's own choice (ADR-032);
+  - the order in which the market and camp waivers are worked through;
+  - development, and a farm regular's rank;
+  - the payroll ahead a cap check projects;
+  - the opening league and its earlier drafts;
+  - summaries.
+- **Fixes the switch surfaced.** Each of these was latent before 8b.
+  - With one fit Goalie left, a Lineup named him twice. The injured Goalie now
+    stays dressed as the backup (#152).
+  - A Player claimed off waivers stays out of his old Club's declared Lineup, as
+    a traded Player does.
+  - The assistant never releases a prospect it has just called up.
+  - The Roster window closes with `proposedMoves`, as the other windows close
+    with their proposals.
+- **Cost.**
+  - One Scout serves each state of a Season's totals and scouting, so the steps
+    between Fixtures share it.
+  - The fixed errors are kept for as long as the scouting state stands, keyed by
+    Club, Player and how many errors there are. A generated fill's id may name a
+    Goalie in one path and a Skater in another.
+  - A view is kept by the Player object it was asked of.
+  - A day with nothing to move compares nobody, and only the spares are seen
+    for a stand-in.
+  - Three Seasons on seeds 1 and 2 take 10 to 20% longer than before 8b
+    (19-22 s against 23-27 s, measured back to back). Most of the rest is
+    trades, where every Club values a Player its own way.
+- **Targets.** One-Season realism is green but for the back-to-back rows. The
+  engine's fatigue is weak (#109), so they sit at the bottom of their band and
+  swing by about two standard errors with the trajectory (goals for: 0.088 →
+  0.023). The author chose to report them in the first Seasons as well, until
+  #109. In the long run a Club lets go of more good Players and drafts with
+  more misses. The author chose on 2026-12-03 to report these rows with their
+  numbers until item 9. No band moves.
+
+  | Row (eight generated leagues) | Band | Before | After |
+  | --- | --- | --- | --- |
+  | leaving, aged 23 or younger | 0.044 ±0.03 | 0.072 | 0.084 |
+  | leaving, aged 24-27 | 0.073 ±0.03 | 0.095 | 0.115 |
+  | leaving, aged 28-30 | 0.074 ±0.03 | 0.094 | 0.112 |
+  | leaving, top third of ice time | 0.013 ±0.02 | 0.023 | 0.036 |
+  | round 1 plays 200 Fixtures or more | 0.749 ±0.12 | 0.706 | 0.619 |
+  | a starter out-saves the rest, tenth Season | 0.0065 ±0.005 | 0.0094 | 0.0122 |
+
+  On the roster file, leaving in the middle third (0.101) is reported as well.
