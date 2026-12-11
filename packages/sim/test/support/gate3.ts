@@ -146,7 +146,12 @@ export function phase3GateSuite(
         within(ratio, 1, 0.2)
       })
       const lowest = mean(all.map((run) => payrolls(run.contracts[9]!, run.deadMoney[9]).lowest))
-      lines.push(`lowest Club payroll S10 ${pct(lowest)}`)
+      const averaged = Math.min(
+        ...all.map((run) => Math.min(...Object.values(run.averagedSalaries[9]!))),
+      )
+      lines.push(
+        `lowest Club payroll S10 ${pct(lowest)} as it ends; lowest Averaged Club Salary ${pct(averaged)}`,
+      )
     })
 
     describe('Players move as in the real league', () => {

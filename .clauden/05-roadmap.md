@@ -359,6 +359,16 @@ baseline is in `04-validation-targets.md`. "Scouting is honest" is asserted:
 
 #109 (fatigue) and the fractional `**` of the engine (D-01) come after item 9.
 
+9b is done in #156:
+- The floor binds during the regular Season, on the Averaged Club Salary charged
+  day by day, as CBA §50.5(c)(i) has it (ADR-031 amendment).
+- The ask curve is stretched above its mean, and a league opens with contracts
+  priced by role (ADR-030 amendment).
+- The first Season's payroll rises from 85% to 93%, and the lowest Club in
+  Season 10 from 65.8% to 78.2%.
+- The middle thirds, the minimum, re-signing and the leaving rows they move go to
+  9c.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

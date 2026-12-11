@@ -6,6 +6,7 @@ import {
   advanceDay,
   countedPayroll,
   deadlineOf,
+  floorPayroll,
   draftClock,
   endSeason,
   isRegularSeasonOver,
@@ -92,6 +93,23 @@ describe('a trade during a Season', () => {
     })
   })
 
+  it('is refused when it leaves a Club below the floor during the regular Season (#156)', () => {
+    const [x, y] = [start.clubs[0]!, start.clubs[1]!]
+    // As the Season opens, a Club giving away its dearest Skaters for nothing.
+    const dearest = [...x.skaters]
+      .filter((p) => (p.contract?.years ?? 0) >= 1)
+      .sort((p, q) => q.contract!.capHit - p.contract!.capHit)
+      .slice(0, 6)
+    const charity: Trade = {
+      sides: [side(x.id, { players: dearest.map((p) => p.id) }), side(y.id)],
+    }
+    const left = floorPayroll(start, x) - dearest.reduce((sum, p) => sum + p.contract!.capHit, 0)
+    expect(left).toBeLessThan(start.capRules.lowerLimit)
+    expect(tradeViolations(start, charity)).toContainEqual({ kind: 'belowFloor', clubId: x.id })
+    // The Club receiving them takes nothing away from its own payroll.
+    expect(tradeViolations(start, charity)).not.toContainEqual({ kind: 'belowFloor', clubId: y.id })
+  })
+
   it('keeps at most half a cap hit, and never takes it below the minimum', () => {
     const [x, y] = clubs()
     const dearest = [...x.skaters].sort((p, q) => q.contract!.capHit - p.contract!.capHit)[0]!
@@ -164,9 +182,15 @@ describe('a trade during a Season', () => {
   })
 
   it("is answered by the other Club's assistant, or by its Manager when he trades himself", () => {
-    const [x, y] = clubs()
+    // A Club far enough above the floor to give a Player away (CBA 50.5(c)(i)).
+    const y = [...mid.clubs].sort((a, b) => floorPayroll(mid, b) - floorPayroll(mid, a))[0]!
+    const x = mid.clubs.find((c) => c.id !== y.id)!
+    // Its cheapest Skater: a trade of him fits under any cap.
+    const cheapest = [...y.skaters]
+      .filter((p) => p.contract && p.contract.years >= 1)
+      .sort((p, q) => p.contract!.capHit - q.contract!.capHit)[0]!
     // Nothing for a Player: no assistant gains by it.
-    const gift: Trade = { sides: [side(x.id), side(y.id, { players: [someone(1).id] })] }
+    const gift: Trade = { sides: [side(x.id), side(y.id, { players: [cheapest.id] })] }
     expect(proposeTrade(mid, gift).made).toBe(false)
     expect(tradeMarketOf(mid).accepts(gift, y.id)).toBe(false)
     // A Manager who trades himself declares his answer; the assistant's does not count for him.

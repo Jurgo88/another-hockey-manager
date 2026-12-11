@@ -46,6 +46,8 @@ export type TradeViolation =
   | { kind: 'overCap'; clubId: ClubId }
   /** It leaves the Club over its budget, under the cap (ADR-034). */
   | { kind: 'overBudget'; clubId: ClubId; budget: number }
+  /** During the regular Season it leaves the Club below the floor (CBA 50.5(c)(i), #156). */
+  | { kind: 'belowFloor'; clubId: ClubId }
   | { kind: 'tooManyContracts'; clubId: ClubId; contracts: number; max: number }
   | { kind: 'empty' }
   /** After it the Club could not dress a Lineup from the Players it holds. */

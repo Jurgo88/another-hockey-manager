@@ -92,10 +92,13 @@ describe('payrolls over ten Seasons, eight generated runs', async () => {
   target('Highest Club payroll, Season 10: 109% ±5 pp of the cap', () =>
     within(at(10, 'highest'), 1.09, 0.05),
   )
+  // What the floor is held against during a Season: the Averaged Club Salary
+  // over its regular Season (CBA 50.5(c)(i), 50.5(d)(i), #156).
+  const lowestAveraged = Math.min(
+    ...runs.map((run) => Math.min(...Object.values(run.averagedSalaries[9]!))),
+  )
+  console.log(`lowest Averaged Club Salary, Season 10: ${(lowestAveraged * 100).toFixed(1)}%`)
   target('Lowest Club payroll, Season 10: at or above the floor, 73.9%', () => {
-    for (const run of runs) {
-      const { lowest } = payrolls(run.contracts[9]!, run.deadMoney[9])
-      expect(lowest).toBeGreaterThanOrEqual(rules.lowerLimit - 1e-9)
-    }
+    expect(lowestAveraged).toBeGreaterThanOrEqual(rules.lowerLimit - 1e-9)
   })
 })

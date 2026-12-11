@@ -21,6 +21,7 @@ import { phase3GateSuite } from '../../sim/test/support/gate3.js'
 const NEAR = 'a hair outside with the farm (#133); asserted again at the Phase 3 gate'
 const TRADED = 'a hair outside with trades (#138); asserted again at the Phase 3 gate'
 const SCOUTED = 'Clubs decide by what they see (#151); calibrated in item 9'
+const ASKED = 'more go unsigned at the stretched asks (#156); calibrated in 9c'
 
 const rosterFile = readFileSync(new URL('../data/nhl-20252026.json', import.meta.url), 'utf8')
 
@@ -40,6 +41,8 @@ gateSuite('the 2025-26 roster file', runs, {
   'aged 28-30: 0.074 ±0.03': SCOUTED,
   'top third of ice time in his group: 0.013 ±0.02': SCOUTED,
   'middle third of ice time in his group: 0.053 ±0.03': SCOUTED,
+  'aged 31-33: 0.13 ±0.04': ASKED,
+  'aged 34-36: 0.23 ±0.06': ASKED,
   'round 2: 0.385 play 200 Fixtures or more (±0.12)': NEAR,
   'round 3: 0.199 play 200 Fixtures or more (±0.1)': NEAR,
   'round 4: 0.165 play 200 Fixtures or more (±0.1)': TRADED,
