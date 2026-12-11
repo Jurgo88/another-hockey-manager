@@ -1139,6 +1139,20 @@ export function setRosterMoves(off: Offseason, clubId: ClubId, moves: RosterMove
  * fifths of the league's regulars and the young. The test rate and the weights
  * are estimates, refitted with the long-run calibration (item 9) against the
  * measured 19.9% of regulars who change Club between seasons (#122).
+ *
+ * REFITTED in #158 on the leaving, re-signing and minimum rows of the Phase 2
+ * and Phase 3 gates. At the stretched asks (#156) a Club let go Players it could
+ * not fit, and the outside pool, as good as the league's free agents, young and
+ * paid the minimum, took every place before their asks fell: the market closed
+ * after 6-9 rounds with the best of them unsigned, and 9.2% of the top third of
+ * ice time left the league. A smaller, weaker pool (0.85 of the gaps, up to 0.3
+ * above a call-up) leaves places to the league's own; asks falling 40% a round
+ * reach a Club's room before the places go; the assistant keeps regulars to 0.9
+ * of the league's, as more restricted Players are re-signed in the NHL. Each
+ * pulls against another: a smaller pool or more re-signed ages the league and
+ * keeps the bottom third, faster asks put more at the minimum, and these values
+ * are where every asserted row of the Phase 2 gate holds. A floor under the
+ * falling ask was tried and left more of the top third unsigned.
  */
 export const MARKET = {
   /** The chance an unrestricted Player his Club re-signs tests the market instead. */
@@ -1146,18 +1160,18 @@ export const MARKET = {
   /** How a free agent weighs an offer: money against his ask, his role there, the Club's strength, a draw. */
   weights: { money: 4, role: 1, strength: 0.5, draw: 0.5 },
   /** Players from outside the league, as a multiple of the gaps the market opens with. */
-  poolFactor: 1.5,
+  poolFactor: 0.85,
   /** How far above a call-up a Player from outside may be, in ability: drawn evenly up to it. */
-  poolLift: 0.4,
+  poolLift: 0.3,
   /**
    * Whom the assistant keeps of those whose contracts ran out: a regular, ranked
    * within this share of the league's regulars by role, or a Player still young.
    */
-  reSign: { regularShare: 0.8, youngUpTo: 23 },
+  reSign: { regularShare: 0.9, youngUpTo: 23 },
   /** Offers range from this share of the ask to the next. */
   band: { low: 0.9, high: 1.25 },
   /** What a free agent asks falls by this factor for every round he has gone unsigned. */
-  askDecay: 0.85,
+  askDecay: 0.6,
   /** A market that has not ended by then is closed. */
   maxRounds: 60,
 } as const
