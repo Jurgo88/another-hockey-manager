@@ -242,3 +242,64 @@ rates of the top and middle thirds of ice time and the share of round 4 who
 play 200 Fixtures, each a hair outside; and in the tenth Season the penalties
 per Club (3.04 against 3.03) and the Skaters with 40 goals or more (8.4 against
 9).
+
+## Amendment, 2026-12-11: the market refitted (#158)
+
+After the stretched asks (ADR-030 amendment, #156) 9.2% of the top third of ice
+time left the league each Season, against a measured 1.3%. Nine departures in
+ten were Players whose contract ran out and whom nobody signed:
+
+- **Their Club could not fit them.** At the stretched ask, under the cap and its
+  budget, a Club let go about a third of its expiring regulars of the top third
+  and two fifths of the middle third.
+- **The market had no place left for them.** The outside pool was 1.5 times the
+  gaps and lifted up to 0.4 above a call-up: as good as the league's own free
+  agents, younger, and paid the minimum. It took the places in the first rounds,
+  and the market closed after 6 to 9 rounds, with every good Player still unsigned
+  shut out by `noRoom`, not by money.
+
+The parameters, refitted in `MARKET` as the author approved on 2026-12-11:
+
+| Parameter             | Before | After |
+| --------------------- | ------ | ----- |
+| `poolFactor`          | 1.5    | 0.85  |
+| `poolLift`            | 0.4    | 0.3   |
+| `askDecay`            | 0.85   | 0.6   |
+| `reSign.regularShare` | 0.8    | 0.9   |
+
+The levers pull against each other.
+
+- A smaller pool, or more Players re-signed, ages the league and keeps the
+  bottom third. At a pool of 0.75 and a lift of 0.2 the mean age of Season 10
+  was 27.73, against at most 27.7.
+- A faster fall of the ask puts more at the minimum. At 0.55 the share at the
+  minimum in Season 10 was 16.6%.
+
+These values hold every asserted row of the Phase 2 gate on both kinds of league.
+
+**A floor under the falling ask was tried and rejected.** The ask would fall
+only to 0.4 or 0.5 of the first one. It left more of the top third unsigned:
+0.055 and 0.062 a Season, against 0.042 without it. A good Player needs a deep
+fall to fit anywhere, and a floor keeps him out.
+
+Over the eight generated leagues:
+
+| Row                                         | Band                                    | Before                | After                 |
+| ------------------------------------------- | --------------------------------------- | --------------------- | --------------------- |
+| Leaving, aged 23 or younger / 24-27 / 28-30 | 0.044 / 0.073 / 0.074 ±0.03             | 0.110 / 0.139 / 0.138 | 0.070 / 0.087 / 0.085 |
+| Leaving, aged 31-33 / 34-36                 | 0.13 ±0.04 / 0.23 ±0.06                 | 0.186 / 0.302         | 0.121 / 0.211         |
+| Leaving, top / middle / bottom third        | 0.013 ±0.02 / 0.053 ±0.03 / 0.201 ±0.06 | 0.092 / 0.114 / 0.235 | 0.041 / 0.090 / 0.169 |
+| Restricted / unrestricted re-signed         | 70% / 47% ±10 pp                        | 53.8 / 40.6%          | 59.4 / 47.2%          |
+| Another Club the next Season                | 19.9% ±5 pp                             | 15.5%                 | 16.7%                 |
+| At the minimum, Season 10                   | 9% ±5 pp                                | 15.9%                 | 14.6%                 |
+
+Leaving by age is asserted again on the generated leagues and the roster file.
+The top and middle thirds stay reported on both, as the author chose on
+2026-12-11. So do restricted re-signing, 0.6 pp below its band, and the share at
+the minimum, 0.6 pp above it. On the roster file the top and middle thirds are
+0.047 and 0.110, and restricted and unrestricted re-signing 60.2% and 43.4%.
+
+Moved, and left to item 9e:
+
+- the longest run in the top 8 is 10 in one run, against at most 9;
+- the fewest Clubs that finished first is 4 in one run, against at least 5.

@@ -196,3 +196,23 @@ What #138 built, and what its calibration chose, with the author's approval of
   hair below their bands now that late picks change Clubs.
 - **The web** does not mark the Manager's Club as trading itself until item 11:
   its assistant trades for it, as it already moves its farm.
+
+## Amendment, 2026-12-11: patience before the deadline (#158)
+
+`TRADE.patience` rises from 0.05 to 0.15: a seller asks more the further the
+deadline is. On the eight generated runs the share of moves in the 14 days
+before it rises from 32.6% to 45.2%, against a measured 48.5% ±15 pp.
+
+The share of regulars who play for more than one Club in a Season stays at 4.0%,
+against 9.6% ±3 pp. It is reported, as the author chose on 2026-12-11. What would
+add moves broke an asserted row:
+
+- **`sell` 0.35 and `buy` 0.55** reached 5.6%. Talent moved to the Clubs in the
+  race, and the correlation of points from Season to Season rose to 0.631,
+  against 0.51 ±0.12.
+- **`offeredYears` 3 and `perRound` 6** added a few moves. The most-used Goalie's
+  share of the first Seasons fell to 52.9%, against 59% ±5.
+
+Most trades pay for a Player with a pick, so a trade moves one regular. Doubling
+the movers is a question of what a trade is paid with, outside the calibration
+of item 9.
