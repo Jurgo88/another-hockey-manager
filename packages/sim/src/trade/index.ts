@@ -56,6 +56,13 @@ import { fairCapHit, regularsOf } from '../generate/contracts.js'
  *   this many Seasons left on their contracts, and no Goalie: a Goalie traded
  *   during a Season splits his starts between two Clubs, which took the most-used
  *   Goalie's share below its band (#138). Between Seasons it offers anyone.
+ *
+ * REFITTED in #158: `patience` 0.15 brings the moves in the 14 days before the
+ * deadline from 33% to about 44% (measured 48.5%). What would add moves did not
+ * help: `offeredYears` 3 with `perRound` 6 added a few and took the most-used
+ * Goalie's share in the first Seasons below its band; more sellers or buyers
+ * (`sell` 0.35, `buy` 0.55) moved talent to the Clubs in the race and the
+ * table's correlation from Season to Season left its band.
  */
 export const TRADE = {
   margin: 0.001,
@@ -71,7 +78,7 @@ export const TRADE = {
   playoffs: 0.5,
   perRound: 4,
   perWindow: 6,
-  patience: 0.05,
+  patience: 0.15,
   share: 0.4,
   offeredYears: 2,
 }

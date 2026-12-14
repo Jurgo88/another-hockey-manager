@@ -717,15 +717,41 @@ the Averaged Club Salary of Season 10. Over the eight generated leagues:
 The roster file keeps its real contracts in Season 1. Its lowest Averaged Club
 Salary in Season 10 is 79.3%.
 
+**After the market (#158).** The market leaves more places to the league's own
+free agents, and their asks fall faster (ADR-032 amendment). Moves gather before
+the deadline (ADR-033 amendment). Over the eight generated leagues:
+
+| Row | Band | Before | After |
+| --- | --- | --- | --- |
+| Leaving, aged 23 or younger / 24-27 / 28-30 | 0.044 / 0.073 / 0.074 ±0.03 | 0.110 / 0.139 / 0.138 | 0.070 / 0.087 / 0.085 |
+| Leaving, aged 31-33 / 34-36 | 0.13 ±0.04 / 0.23 ±0.06 | 0.186 / 0.302 | 0.121 / 0.211 |
+| Leaving, top / middle third of ice time | 0.013 ±0.02 / 0.053 ±0.03 | 0.092 / 0.114 | 0.041 / 0.090 |
+| Restricted / unrestricted regulars re-signed | 70% / 47% ±10 pp | 53.8 / 40.6% | 59.4 / 47.2% |
+| Regulars at the minimum, Season 10 | 9% ±5 pp | 15.9% | 14.6% |
+| More than one Club in a Season | 9.6% ±3 pp | 3.9% | 4.0% |
+| Moves in the 14 days before the deadline | 48.5% ±15 pp | 32.6% | 45.2% |
+| Another Club the next Season | 19.9% ±5 pp | 15.5% | 16.7% |
+| Lowest Averaged Club Salary, Season 10 | at or above 73.9% | 78.2% | 74.5% |
+
+Leaving by age is asserted again on both kinds of league. On the roster file the
+top and middle thirds are 0.047 and 0.110.
+
 Still outside, all reported:
 
-- **9c, the market:**
-  - the middle thirds of forwards and defencemen;
-  - the share at the minimum in Season 10;
-  - re-signing;
-  - leaving aged 31-36 and in the middle third, where more go unsigned at the
-    stretched asks.
-- **9e:** Club strength.
+- **The market, left as the author chose on 2026-12-11:**
+  - leaving in the top and middle thirds. A good Player let go finds no place
+    before the market closes.
+  - restricted re-signing, 0.6 pp below its band;
+  - the share at the minimum in Season 10, 0.6 pp above its band;
+  - more than one Club in a Season, which needs trades paid with Players.
+- **Wages in Season 1:** the middle third of defencemen (2.72% against at least
+  2.89%), the bottom third of forwards and the top third of Goalies. They come
+  from the opening contracts, which the market does not move. The top third of
+  Goalies also rises 20% to Season 10.
+- **9e:**
+  - Club strength;
+  - the longest run in the top 8, 10 in one run;
+  - the fewest Clubs that finished first, 4 in one run.
 
 ## Tier 3 - Tactics are not placebos
 
