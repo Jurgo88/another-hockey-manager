@@ -1153,6 +1153,17 @@ export function setRosterMoves(off: Offseason, clubId: ClubId, moves: RosterMove
  * keeps the bottom third, faster asks put more at the minimum, and these values
  * are where every asserted row of the Phase 2 gate holds. A floor under the
  * falling ask was tried and left more of the top third unsigned.
+ *
+ * REFITTED in #160 on the draft rows of the Phase 2 gate. A pick's entry-level
+ * contract runs out at 22 to 24, before he is a regular, and kept only to 23 half
+ * of rounds 2 to 4 left the league unsigned while still growing. Kept to 25, the
+ * age by which the measured rounds have debuted, every round reaches its band
+ * and 69% of restricted regulars are re-signed, as in the NHL. Kept longer, they
+ * hold places the bottom of a Roster would leave: a weaker outside pool (up to
+ * 0.2 above a call-up) gives those let go a Club again, and regulars kept to 0.85
+ * of the league's lets the bottom third leave as it should. A better class (more
+ * room for rounds 2 to 4) moved nothing, and more unrestricted Players testing
+ * the market sent more of them out of the league.
  */
 export const MARKET = {
   /** The chance an unrestricted Player his Club re-signs tests the market instead. */
@@ -1162,12 +1173,12 @@ export const MARKET = {
   /** Players from outside the league, as a multiple of the gaps the market opens with. */
   poolFactor: 0.85,
   /** How far above a call-up a Player from outside may be, in ability: drawn evenly up to it. */
-  poolLift: 0.3,
+  poolLift: 0.2,
   /**
    * Whom the assistant keeps of those whose contracts ran out: a regular, ranked
    * within this share of the league's regulars by role, or a Player still young.
    */
-  reSign: { regularShare: 0.9, youngUpTo: 23 },
+  reSign: { regularShare: 0.85, youngUpTo: 25 },
   /** Offers range from this share of the ask to the next. */
   band: { low: 0.9, high: 1.25 },
   /** What a free agent asks falls by this factor for every round he has gone unsigned. */
