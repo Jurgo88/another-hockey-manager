@@ -2701,7 +2701,7 @@ export function advanceDay(state: SeasonState): PlayedDay {
   const { state: before, trades } = withAssistantTrades(charged, day)
   const settled = settledWaivers(before, day)
   const farmed = withFarmMoves(awaitingCleared(settled.state, settled.moves), day)
-  const moved = chargedThrough(farmed.state, day)
+  const moved = chargedThrough(withoutDeparted(farmed.state), day)
   const moves = [...settled.moves, ...farmed.moves]
   let current = moved
   for (;;) {
@@ -2722,6 +2722,32 @@ export function advanceDay(state: SeasonState): PlayedDay {
     }
   }
   return { state: afterDay(current, day, played), day, played, moves, farmPlayed, trades }
+}
+
+/**
+ * Each declared Lineup without the Players its Club no longer holds (FR-27). A
+ * Player traded or claimed away leaves it at once, but with no spare on the
+ * active Roster to take his place he stays in it, and was left there for the
+ * rest of the Season (#160): once the day's call-ups bring one, he goes. A
+ * Player sent down to the farm or on waivers is still held and keeps his
+ * place, as before.
+ */
+function withoutDeparted(state: SeasonState): SeasonState {
+  const scout = scoutOf(state)
+  let lineups: Record<ClubId, Lineup> | undefined
+  for (const club of state.clubs) {
+    const declared = state.lineups[club.id]
+    if (!declared) continue
+    const held = new Set([
+      ...contractedOf(club).map((p) => p.id),
+      ...state.waivers.filter((w) => w.clubId === club.id).map((w) => w.player.id),
+    ])
+    const gone = dressed(declared).filter((id) => !held.has(id))
+    if (gone.length === 0) continue
+    lineups ??= { ...state.lineups }
+    lineups[club.id] = withoutInjured(seenClub(scout, club), declared, new Set(gone))
+  }
+  return lineups ? { ...state, lineups } : state
 }
 
 /**
