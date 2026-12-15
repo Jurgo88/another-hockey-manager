@@ -401,7 +401,9 @@ round 4 is 0.063 on the roster file. The roster file's table is a little
 steadier than the league's, and the author chose on 2026-11-26 to report two
 of its rows: the correlation of Club points in consecutive Seasons (0.641
 before #143, now in its band, against 0.51 ±0.12) and the top 8 staying top 8
-(0.611 against 0.46 ±0.12). One run, and a Club in the top 8 may still fall.
+(0.611 against 0.46 ±0.12). One run, and a Club in the top 8 may still fall. Since #160 the draft rows, the young and the
+roster file's bottom 8 are asserted again, but round 1 on the roster file (see
+"After the draft" below).
 
 Six Tier 1 and Tier 2 targets are reported in the tenth Season, not asserted
 (#90). They stay asserted in the first.
@@ -741,8 +743,8 @@ Still outside, all reported:
 - **The market, left as the author chose on 2026-12-11:**
   - leaving in the top and middle thirds. A good Player let go finds no place
     before the market closes.
-  - restricted re-signing, 0.6 pp below its band;
-  - the share at the minimum in Season 10, 0.6 pp above its band;
+  - the share at the minimum in Season 10, 14.7% after the draft below, 0.7 pp
+    above its band;
   - more than one Club in a Season, which needs trades paid with Players.
 - **Wages in Season 1:** the middle third of defencemen (2.72% against at least
   2.89%), the bottom third of forwards and the top third of Goalies. They come
@@ -752,6 +754,33 @@ Still outside, all reported:
   - Club strength;
   - the longest run in the top 8, 10 in one run;
   - the fewest Clubs that finished first, 4 in one run.
+
+**After the draft (#160).** The assistant keeps a Player whose contract ran out
+while he is 25 or younger, not 23: a pick's entry-level contract runs out before
+he is a regular, and he was let go while still growing. The outside pool is
+weaker and fewer regulars are kept, so the bottom of a Roster still leaves
+(ADR-032 amendment). Over the eight generated leagues:
+
+| Row | Band | Before | After |
+| --- | --- | --- | --- |
+| Rounds 1 / 2, 200 Fixtures or more | 0.749 / 0.385 ±0.12 | 0.629 / 0.216 | 0.683 / 0.294 |
+| Rounds 3 / 4 | 0.199 / 0.165 ±0.1 | 0.110 / 0.056 | 0.154 / 0.101 |
+| Aged 23 or younger, Season 10 | 30% ±5 pp | 34.0% | 33.8% |
+| Mean age, Season 10 | 27.0 ±0.7 | 27.56 | 27.27 |
+| Leaving, aged 24-27 | 0.073 ±0.03 | 0.087 | 0.100 |
+| Leaving, bottom third | 0.201 ±0.06 | 0.169 | 0.144 |
+| Restricted regulars re-signed | 70% ±10 pp | 59.4% | 68.5% |
+| Another Club the next Season | 19.9% ±5 pp | 16.7% | 14.7% |
+
+Every round of the draft is asserted again on the generated leagues. On the
+roster file the share aged 23 or younger (33.5%), rounds 2 to 4 (0.328 / 0.148 /
+0.117) and the bottom 8 staying bottom 8 (0.597) are asserted again; round 1
+(0.617), the correlation of the table (0.658) and the top 8 staying top 8 (0.597)
+stay reported. Restricted re-signing is in its band on both.
+
+Newly outside, reported: another Club the next Season, 0.2 pp below its band. A
+restricted Player kept no longer changes Club through the market; in the NHL he
+changes Club by trade, as with more than one Club in a Season.
 
 ## Tier 3 - Tactics are not placebos
 

@@ -303,3 +303,64 @@ Moved, and left to item 9e:
 
 - the longest run in the top 8 is 10 in one run, against at most 9;
 - the fewest Clubs that finished first is 4 in one run, against at least 5.
+
+## Amendment, 2026-12-15: a pick kept to 25 (#160)
+
+After the market was refitted, the draft fell short of every round but round 3
+in the Phase 2 gate: 0.629 / 0.216 / 0.110 / 0.056 of rounds 1 to 4 played 200
+Fixtures, against 0.749 / 0.385 / 0.199 / 0.165. Of the picks of the classes of
+Seasons 2 to 5, 23% of round 1 and 47-53% of rounds 2 to 4 left the league
+unsigned, most of them 4 to 6 Seasons after their draft:
+
+- **A pick's entry-level contract runs out at 22 to 24,** before he is a
+  regular. Round 1 sits 1.08 below the median at his position two Seasons after
+  the draft and 1.62 above it six Seasons after: he is still growing.
+- **The assistant let him go.** It keeps a Player whose contract ran out only if
+  he is a regular or young, and young ended at 23.
+- **A better class does not help.** More room to grow for rounds 2 to 4 moved
+  nothing: the picks were let go before they grew into it.
+
+The parameters, refitted in `MARKET` as the author approved on 2026-12-15:
+
+| Parameter             | Before | After |
+| --------------------- | ------ | ----- |
+| `reSign.youngUpTo`    | 23     | 25    |
+| `poolLift`            | 0.3    | 0.2   |
+| `reSign.regularShare` | 0.9    | 0.85  |
+
+Kept to 25, the age by which the measured rounds have debuted, every round
+reaches its band, and restricted re-signing reaches the 70% of the NHL, where a
+Club keeps its restricted Players with a qualifying offer. Kept longer, they hold
+places the bottom of a Roster would leave. A weaker outside pool gives those let
+go a Club again, and keeping regulars to 0.85 of the league's lets the bottom
+third leave.
+
+Tried and rejected:
+
+- `youngUpTo` 24 left round 2 at 0.257; 26 sent leaving at 28-30 out of its band.
+- More unrestricted Players testing the market (`testRate` 0.5 and 0.65) sent
+  more of them out of the league, and the young share above its band.
+- A larger outside pool (`poolFactor` 1.0) left leaving at 24-27 at its edge.
+
+Over the eight generated leagues:
+
+| Row                                  | Band                                    | Before                        | After                         |
+| ------------------------------------ | --------------------------------------- | ----------------------------- | ----------------------------- |
+| Rounds 1 to 4, 200 Fixtures or more  | 0.749 / 0.385 ±0.12, 0.199 / 0.165 ±0.1 | 0.629 / 0.216 / 0.110 / 0.056 | 0.683 / 0.294 / 0.154 / 0.101 |
+| Aged 23 or younger                   | 30% ±5 pp                               | 34.0%                         | 33.8%                         |
+| Mean age, Season 10                  | 27.0 ±0.7                               | 27.56                         | 27.27                         |
+| Leaving, aged 23 or younger / 24-27  | 0.044 / 0.073 ±0.03                     | 0.070 / 0.087                 | 0.036 / 0.100                 |
+| Leaving, top / middle / bottom third | 0.013 ±0.02 / 0.053 ±0.03 / 0.201 ±0.06 | 0.041 / 0.090 / 0.169         | 0.049 / 0.093 / 0.144         |
+| Restricted / unrestricted re-signed  | 70% / 47% ±10 pp                        | 59.4 / 47.2%                  | 68.5 / 44.0%                  |
+| At the minimum, Season 10            | 9% ±5 pp                                | 14.6%                         | 14.7%                         |
+| Another Club the next Season         | 19.9% ±5 pp                             | 16.7%                         | 14.7%                         |
+
+Every round of the draft is asserted again on the generated leagues. On the
+roster file the young, rounds 2 to 4 and the bottom 8 staying bottom 8 are
+asserted again. Round 1 stays reported there, at 0.617 in one run, as do the
+correlation of the table, 0.658, and the top 8 staying top 8, 0.597.
+
+**Another Club the next Season** falls 0.2 pp below its band. A restricted
+Player kept is one who no longer changes Club through the market; in the NHL he
+changes Club by trade. It is reported with the other movement rows, which need
+trades paid with Players (ADR-033).
