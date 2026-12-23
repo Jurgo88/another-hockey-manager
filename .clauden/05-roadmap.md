@@ -369,6 +369,24 @@ baseline is in `04-validation-targets.md`. "Scouting is honest" is asserted:
 - The middle thirds, the minimum, re-signing and the leaving rows they move go to
   9c.
 
+9c is done in #158: the outside pool is smaller and weaker, asks fall faster
+unsigned, and moves gather before the deadline (ADR-032 and ADR-033 amendments).
+Leaving by age is asserted again; the top and middle thirds stay reported.
+
+9d is done in #160: the assistant keeps a Player whose contract ran out while he
+is 25 or younger, not 23, so a pick is no longer let go as his entry-level
+contract runs out (ADR-032 amendment). Every round of the draft is asserted
+again, and restricted re-signing reaches its band. The same change fixes a
+Player traded away with no spare to replace him, who stayed in his old Club's
+Lineup for the rest of the Season.
+
+9e is done in #162, and with it item 9: the Phase 3 gate asserts every row but
+those the author chose on 2026-12-15 to report (`04-validation-targets.md`).
+Four rows of the tenth Season (penalties, the scoring leader, the 40-goal
+scorers) come from a generated league that is not in equilibrium with
+development, which calibration does not move; a first Season in equilibrium is
+its own task, #163, with an ADR.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

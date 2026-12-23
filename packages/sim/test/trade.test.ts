@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { pickKey, type Trade } from '../src/domain/trade.js'
-import { contractedOf } from '../src/farm/index.js'
+import { positionGroup } from '../src/domain/player.js'
+import { contractedOf, withActive } from '../src/farm/index.js'
 import { deadCharge } from '../src/generate/contracts.js'
 import {
   advanceDay,
@@ -197,6 +198,43 @@ describe('a trade during a Season', () => {
     const managed = setManagesTrades(mid, y.id, true)
     expect(proposeTrade(managed, gift).made).toBe(false)
     expect(proposeTrade(managed, gift, true).made).toBe(true)
+  })
+
+  it("leaves no Player in his old Club's Lineup once a call-up can take his place (#160)", () => {
+    // A Club far enough above the floor to give a Player away (CBA 50.5(c)(i)).
+    const held = [...mid.clubs].sort((a, b) => floorPayroll(mid, b) - floorPayroll(mid, a))[0]!
+    const y = [...mid.clubs]
+      .filter((c) => c.id !== held.id)
+      .sort((p, q) => countedPayroll(mid, p) - countedPayroll(mid, q))[0]!
+    const lineup = mid.lineups[held.id]!
+    const dressedBy = (s: SeasonState, clubId: string) =>
+      s.lineups[clubId]!.lines.flatMap((line) => [line.leftWing, line.centre, line.rightWing])
+    // Its spares on the farm: nobody is left on the active Roster to replace a dressed Player.
+    const x = withActive(
+      held,
+      new Set([
+        lineup.starter,
+        lineup.backup,
+        ...dressedBy(mid, held.id),
+        ...lineup.pairings.flatMap((p) => [p.leftDefence, p.rightDefence]),
+      ]),
+    )
+    const before = { ...mid, clubs: mid.clubs.map((c) => (c.id === x.id ? x : c)) }
+    // Its cheapest dressed forward: a trade of him fits under any cap.
+    const out = x.skaters
+      .filter((p) => positionGroup(p) === 'forward')
+      .sort((p, q) => p.contract!.capHit - q.contract!.capHit)[0]!
+    const trade: Trade = { sides: [side(x.id, { players: [out.id] }), side(y.id)] }
+    const managed = setManagesTrades(setManagesTrades(before, x.id, true), y.id, true)
+    const { state, made, violations } = proposeTrade(managed, trade, true)
+    expect(violations).toEqual([])
+    expect(made).toBe(true)
+    // With no spare he stays, as an injured Player does (FR-27)...
+    expect(dressedBy(state, x.id)).toContain(out.id)
+    // ...until the day's call-ups bring one.
+    const next = advanceDay(state).state
+    expect(dressedBy(next, x.id)).not.toContain(out.id)
+    expect(new Set(dressedBy(next, x.id)).size).toBe(12)
   })
 
   it('tells both Clubs who left and who joined', () => {

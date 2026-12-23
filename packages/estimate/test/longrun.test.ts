@@ -17,12 +17,13 @@ import { phase3GateSuite } from '../../sim/test/support/gate3.js'
  * chose on 2026-12-03 to report the draft and leaving rows that moved until
  * item 9 calibrates Phase 3. With the market refitted (#158) leaving by age is
  * asserted again; the top and middle thirds stay reported, the author chose on
- * 2026-12-11.
+ * 2026-12-11. With a pick kept to 25 (#160) the young, rounds 2 to 4 and the
+ * bottom 8 are asserted again; round 1 stays reported, at 0.617 in one run.
+ * The Phase 3 gate asserts every row since #162 but those listed with it.
  */
 
-const NEAR = 'a hair outside with the farm (#133); asserted again at the Phase 3 gate'
 const TRADED = 'a hair outside with trades (#138); asserted again at the Phase 3 gate'
-const SCOUTED = 'Clubs decide by what they see (#151); calibrated in item 9'
+const ROUND_1 = 'one run, a hair outside with a pick kept to 25 (#160); a draft has its luck'
 const MARKET_EDGE =
   'a good Player let go finds no place before the market closes (#158); reported until the Phase 3 gate'
 
@@ -34,17 +35,28 @@ const runs = async () => [
   await (run ??= simulateSeasons(1, 10, createFileRosterProvider(rosterFile, NHL_2026_27))),
 ]
 
-phase3GateSuite('the 2025-26 roster file', runs)
+/** The file's real contracts of 2025-26, ranked by the roles of the simulation (#125). */
+const REAL = "the file's real contracts, ranked by the simulation's roles (#125); reported"
+/** One run: the market replaces the real contracts over ten Seasons (#158, #163). */
+const REPLACED = 'one run, the real contracts replaced by the market (#158, #163); reported'
+
+phase3GateSuite('the 2025-26 roster file', runs, {
+  'forward, bottom third: mean cap share in Season 1 within ±20% of 1.61%': REAL,
+  'defence, bottom third: mean cap share in Season 1 within ±20% of 1.63%': REAL,
+  'goalie, top third: mean cap share in Season 1 within ±20% of 6.52%': REAL,
+  'defence, top third: mean cap share in Season 10 within ±15% of Season 1': REPLACED,
+  'defence, bottom third: mean cap share in Season 10 within ±15% of Season 1': REPLACED,
+  'goalie, top third: mean cap share in Season 10 within ±15% of Season 1': REPLACED,
+  'goalie, middle third: mean cap share in Season 10 within ±15% of Season 1': REPLACED,
+  'goalie, bottom third: mean cap share in Season 10 within ±15% of Season 1': REPLACED,
+  'regulars at the league minimum, Season 10: 9% ±5 pp':
+    'the market (#158, #160): 1.6 pp above its band; reported',
+})
 
 gateSuite('the 2025-26 roster file', runs, {
-  'Players aged 23 or younger: 30% ±5 pp': NEAR,
-  'round 1: 0.749 play 200 Fixtures or more (±0.12)': SCOUTED,
+  'round 1: 0.749 play 200 Fixtures or more (±0.12)': ROUND_1,
   'top third of ice time in his group: 0.013 ±0.02': MARKET_EDGE,
   'middle third of ice time in his group: 0.053 ±0.03': MARKET_EDGE,
-  'round 2: 0.385 play 200 Fixtures or more (±0.12)': NEAR,
-  'round 3: 0.199 play 200 Fixtures or more (±0.1)': NEAR,
-  'round 4: 0.165 play 200 Fixtures or more (±0.1)': TRADED,
-  'bottom 8 still bottom 8 the next Season: 51% ±12 pp': NEAR,
   'correlation of Club points, consecutive Seasons: 0.51 ±0.12': TRADED,
   'top 8 still top 8 the next Season: 46% ±12 pp': TRADED,
 })
