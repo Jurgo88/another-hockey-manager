@@ -380,6 +380,13 @@ again, and restricted re-signing reaches its band. The same change fixes a
 Player traded away with no spare to replace him, who stayed in his old Club's
 Lineup for the rest of the Season.
 
+9e is done in #162, and with it item 9: the Phase 3 gate asserts every row but
+those the author chose on 2026-12-15 to report (`04-validation-targets.md`).
+Four rows of the tenth Season (penalties, the scoring leader, the 40-goal
+scorers) come from a generated league that is not in equilibrium with
+development, which calibration does not move; a first Season in equilibrium is
+its own task, #163, with an ADR.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

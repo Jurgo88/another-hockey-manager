@@ -782,6 +782,58 @@ Newly outside, reported: another Club the next Season, 0.2 pp below its band. A
 restricted Player kept no longer changes Club through the market; in the NHL he
 changes Club by trade, as with more than one Club in a Season.
 
+**The gate asserted (#162).** Item 9 ends here. Every row of the Phase 3 gate,
+and every row of the Phase 2 gate and Tier 1 and Tier 2 in the tenth Season, is
+asserted but those listed below, which the author chose on 2026-12-15 to report.
+Newly asserted: the moves before the deadline (44.4%) and the continuity of a
+Club (76.9%); every payroll row, the Season 1 league payroll (92.9%) among them;
+in the tenth Season the penalties per Club (3.01), the forward tier ratio, the
+starters' save gap and the standings spread; Club strength (x0.88 and x0.83),
+the spread of points, the terms at signing, re-signing and the highest cap hit.
+
+Reported, on the eight generated leagues:
+
+| Row | Band | Measured | Why |
+| --- | --- | --- | --- |
+| Highest / lowest Club penalties, Season 10 | 3.24 / 2.40 ±0.15 | 3.41 / 2.65 | the league grows deeper (below) |
+| League scoring leader, Season 10 | 141 ±25 | 110.5 | the league grows deeper |
+| Skaters with 40 goals or more, Season 10 | 15 ±6 | 8.5 | the league grows deeper |
+| Longest run of a Club in the top 8 | at most 9 | 10, in 2 runs of 8 | one lever tried |
+| Clubs that finished first | at least 5 | 4, in 2 runs of 8 | one lever tried |
+| Leaving, top / middle third of ice time | 0.013 ±0.02 / 0.053 ±0.03 | 0.049 / 0.093 | the market (#158) |
+| Another Club the next Season / more than one in a Season | 19.9% ±5 / 9.6% ±3 pp | 14.7% / 4.1% | trades paid with Players are few |
+| Regulars at the minimum, Season 10 | 9% ±5 pp | 14.7% | the market (#158) |
+| Forwards bottom / defence middle / Goalies top third, Season 1 | ±20% of 1.61 / 3.61 / 6.52% | 2.14 / 2.71 / 4.62% | opening contracts (#156) |
+| Goalies top / middle third, Season 10 against Season 1 | ±15% | +22.4% / +17.2% | the league grows deeper |
+| A back-to-back's cost | 0.20 ±0.15 goals, 4.7 ±3 pp | 0.015, 0.5 pp | #109 |
+
+On the roster file, one run, also reported: round 1 of the draft (0.617), the
+correlation of the table (0.658) and the top 8 staying top 8 (0.597); the top
+and middle thirds leaving (0.045 / 0.107); the share at the minimum (15.6%); the
+forwards' and defencemen's bottom thirds and the Goalies' top third in Season 1,
+which are the file's real contracts ranked by the simulation's roles; and five
+thirds from Season 1 to Season 10 (defence top +19.4%, bottom -29.5%, Goalies
++24.9%, +27.1%, -18.1%), as the market replaces the real contracts.
+
+**The league grows deeper.** The generated league is not in equilibrium with
+development. A regular grows 5.9 levels from 18 to 28-30 by development alone,
+while the generator, which draws ability by Lineup slot and not by age, has only
+2.6 between those ages. With selection the veterans of Season 10 are near 15,
+against 11.3 in Season 1, and the Players who dress are 2.1 levels stronger. The
+stars sit near the ceiling of 20 (the top 10 scorers 18.7 in Season 1, 19.3 in
+Season 10) and stand out less, so the scoring leader and the 40-goal scorers
+fall; Fixtures carry more shots (54.3 against 51.9), and with them penalties. No
+calibration lever moved the level of Season 10 by more than 0.2: the spread of
+the ice-time curve (4.5), growth ending at 28 and 30, `POTENTIAL_DRIFT` 0.75,
+`YOUNG_DEVELOPMENT_NOISE` 3, `SCOUTING.scale` 60. A first Season in
+equilibrium with development is its own task (#163), with an ADR, and asserts
+these rows again.
+
+**The table rows** fail in two runs of eight, at the edge. Fewer contenders
+buying at the deadline (`TRADE.buy` 0.8) held the Clubs finishing first but
+not the longest run, and broke the bottom third leaving and round 2 on the
+roster file, so they are reported.
+
 ## Tier 3 - Tactics are not placebos
 
 Each dial must have a measurable, directionally correct effect. Method: hold
