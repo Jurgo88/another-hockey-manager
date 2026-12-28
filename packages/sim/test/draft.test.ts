@@ -410,13 +410,28 @@ describe('the phase between Seasons', () => {
   })
 
   it('makes a Manager’s own moves: an early call-up, and a release of his choosing (D-04)', () => {
-    const club = drafted.clubs[0]!
-    const prospect = drafted.prospects.find(
-      (p) => p.player.clubId === club.id && !isGoalie(p.player),
-    )!.player as Skater
-    const sameNatural = club.skaters
-      .filter((s) => naturalOf(s) === naturalOf(prospect))
-      .sort((a, b) => playerLevel(b) - playerLevel(a))[0]!
+    const prospectOf = (clubId: string) =>
+      drafted.prospects.find((p) => p.player.clubId === clubId && !isGoalie(p.player))
+        ?.player as Skater | undefined
+    const bestAtHisPosition = (club: Club, prospect: Skater) =>
+      club.skaters
+        .filter((s) => naturalOf(s) === naturalOf(prospect))
+        .sort((a, b) => playerLevel(b) - playerLevel(a))[0]!
+    const allowed = (club: Club) => {
+      const prospect = prospectOf(club.id)
+      if (!prospect) return false
+      const release = bestAtHisPosition(club, prospect)
+      try {
+        setRosterMoves(drafted, club.id, { callUps: [prospect.id], releases: [release.id] })
+        return true
+      } catch {
+        return false
+      }
+    }
+    // A Club whose budget leaves room for the call-up (ADR-034): one at its edge may not make it.
+    const club = drafted.clubs.find(allowed)!
+    const prospect = prospectOf(club.id)!
+    const sameNatural = bestAtHisPosition(club, prospect)
     const moves = { callUps: [prospect.id], releases: [sameNatural.id] }
     const next = startNextSeason(setRosterMoves(drafted, club.id, moves))
     const roster = next.clubs.find((c) => c.id === club.id)!
