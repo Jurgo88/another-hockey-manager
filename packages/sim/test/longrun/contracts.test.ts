@@ -50,16 +50,11 @@ describe('contracts over ten Seasons', () => {
  * Payrolls as a Season ends, with budgets (ADR-034, #145), against the Phase 3
  * gate (04-validation-targets.md): the mean over the eight runs. On
  * 2026-12-03 the author chose to assert the league payroll of Season 10 and
- * its spread (#147) and to keep reporting the rest.
+ * its spread (#147) and to keep reporting the rest. With money and the market
+ * calibrated (#156, #158) every row is in its band, and the Phase 3 gate
+ * asserts them all (#162).
  */
-const REPORTED = {
-  'League payroll as a share of the cap, Season 1: 95% ±3 pp':
-    'a generated league opens low; calibration in item 9',
-  'Highest Club payroll, Season 10: 109% ±5 pp of the cap':
-    'at the edge of its band with budgets (104.0%); reported',
-  'Lowest Club payroll, Season 10: at or above the floor, 73.9%':
-    'a Club falls below the floor within a Season; calibration in item 9',
-}
+const REPORTED: Record<string, string> = {}
 
 describe('payrolls over ten Seasons, eight generated runs', async () => {
   const runs = await longRuns()

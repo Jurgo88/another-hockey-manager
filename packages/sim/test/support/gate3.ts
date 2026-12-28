@@ -17,12 +17,10 @@ import { targetIt, type Reported } from './reported.js'
 /**
  * The Phase 3 gate (04-validation-targets.md, #154): what ten Seasons of roster
  * movement must leave, read on the runs given, pooled as the Phase 2 gate reads
- * them. Every row is reported until calibration (items 9b to 9e) brings it
- * into its band and the gate asserts it.
+ * them. Measured from #154 and calibrated in items 9b to 9e; since #162 every
+ * row is asserted but those the caller reports, each with its reason, as the
+ * Phase 2 gate does.
  */
-
-export const MEASURING =
-  'measured for the Phase 3 gate (#154); asserted after calibration in item 9'
 
 const within = (value: number, target: number, band: number) => {
   expect(value).toBeGreaterThanOrEqual(target - band)
@@ -51,15 +49,11 @@ const pct = (value: number) => `${(100 * value).toFixed(2)}%`
 export function phase3GateSuite(
   when: string,
   runs: () => Promise<readonly SimulatedRun[]>,
-  asserted: readonly string[] = [],
   reported: Reported = {},
 ): void {
   describe(`the Phase 3 gate, ${when}`, async () => {
     const all = await runs()
-    // Reported until asserted: a row moves to `asserted` once calibrated.
-    const target = targetIt({ ...reported })
-    const gate = (name: string, check: () => void) =>
-      asserted.includes(name) ? target(name, check) : targetIt({ [name]: MEASURING })(name, check)
+    const gate = targetIt(reported)
     const lines: string[] = []
 
     describe('deferred from the Phase 2 gate', () => {

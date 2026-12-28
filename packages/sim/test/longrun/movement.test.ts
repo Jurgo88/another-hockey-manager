@@ -8,17 +8,18 @@ import { longRuns } from '../support/simulations.js'
  * trades (ADR-033) and claims off waivers over the eight generated runs, ten
  * Seasons each, pooled. The author chose on 2026-11-26 to report them from
  * trades (#138) and assert them at the Phase 3 gate, once scouting and budgets
- * move them too.
+ * move them too. At the Phase 3 gate (#162) the moves before the deadline and
+ * the continuity of a Club are asserted; the two rows of Players changing Club
+ * stay reported, as the author chose on 2026-12-11 and 2026-12-15.
  */
 
-const GATE = 'reported until the Phase 3 gate, with scouting and budgets (#138)'
+/** In the NHL a Player changes Club by trade, mostly for Players; the assistant trades few. */
+const TRADES = 'trades paid with Players are few (#158, #160); reported'
 
 const REPORTED = {
-  'Players with 20 or more Fixtures who play for another Club the next Season: 19.9% ±5 pp': GATE,
-  'Players with 20 or more Fixtures who play for more than one Club in a Season: 9.6% ±3 pp': GATE,
-  'moves during a Season in the 14 days before the deadline: 48.5% ±15 pp': GATE,
-  "a Club's Skater ice time played by Skaters who played for it the Season before: 77.1% ±8 pp":
-    GATE,
+  'Players with 20 or more Fixtures who play for another Club the next Season: 19.9% ±5 pp': TRADES,
+  'Players with 20 or more Fixtures who play for more than one Club in a Season: 9.6% ±3 pp':
+    TRADES,
 }
 
 describe('movement over ten Seasons, eight generated runs', async () => {
