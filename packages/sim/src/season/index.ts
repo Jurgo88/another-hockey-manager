@@ -518,6 +518,8 @@ export type ClubNotice =
   | { kind: 'reSigned'; day: number; playerId: PlayerId; years: number }
   | { kind: 'letGo'; day: number; playerId: PlayerId }
   | { kind: 'testsMarket'; day: number; playerId: PlayerId }
+  /** A Player the Club let go or released who signed with another Club in the market (#165). */
+  | { kind: 'signedElsewhere'; day: number; playerId: PlayerId; clubId: ClubId }
   // Trades (ADR-033, #138).
   | { kind: 'traded'; day: number; playerId: PlayerId; clubId: ClubId }
   | { kind: 'acquired'; day: number; playerId: PlayerId; fromClubId: ClubId }
@@ -2023,8 +2025,24 @@ function payrollViolation(
   return null
 }
 
-/** A Club's payroll for the Season ahead after these re-signings, and before any. */
-function reSigningPayroll(off: Offseason, clubId: ClubId, reSignings: readonly ReSigning[]) {
+/**
+ * A Club's payroll for the Season ahead as the windows between Seasons count it
+ * (ADR-031, #165): every contract that runs on, its dead money, and each active
+ * place still open at the minimum. A contract that ran out counts nothing until
+ * its Player signs again.
+ */
+export function offseasonPayroll(off: Offseason, clubId: ClubId): number {
+  const club = offseasonClub(off, clubId)
+  const running = [...club.skaters, ...club.goalies].filter((p) => (p.contract?.years ?? 0) > 0)
+  return payrollAhead(off.ended.capRules, running, deadCharge(off.deadMoney[clubId]))
+}
+
+/** A Club's payroll for the Season ahead after these re-signings, and before any (#165). */
+export function reSigningPayroll(
+  off: Offseason,
+  clubId: ClubId,
+  reSignings: readonly ReSigning[],
+): { before: number; after: number } {
   const rules = off.ended.capRules
   const club = offseasonClub(off, clubId)
   const running = [...club.skaters, ...club.goalies].filter((p) => !(p.id in off.expiring))
@@ -2071,6 +2089,15 @@ function movesPayroll(off: Offseason, club: Club, moves: RosterMoves) {
     before: payrollAhead(rules, players(none.club, new Set()), dead),
     after: payrollAhead(rules, players(after.club, joining), dead + bought),
   }
+}
+
+/** A Club's payroll for the Season ahead after these Roster moves, and before any (#165). */
+export function rosterMovesPayroll(
+  off: Offseason,
+  clubId: ClubId,
+  moves: RosterMoves,
+): { before: number; after: number } {
+  return movesPayroll(off, offseasonClub(off, clubId), moves)
 }
 
 /**
@@ -2191,6 +2218,7 @@ export function recordOf(state: SeasonState): SeasonRecord {
         age: player.age,
         position: naturalPosition(player),
         level: playerLevel(player),
+        ...(player.contract ? { contract: player.contract } : {}),
       })),
     ),
   }
@@ -2632,7 +2660,9 @@ export function draftNoticesOf(off: Offseason, clubId: ClubId): ClubNotice[] {
 
 /**
  * What the start of the next Season means for one Club: whom it released and
- * called up, and who joined to fill a gap. Dated on the new Season's first day.
+ * called up, who joined to fill a gap, and what became in the market of those it
+ * let go or released: signed elsewhere, or left the league unsigned (#165).
+ * Dated on the new Season's first day.
  */
 export function startNoticesOf(
   offseason: Offseason,
@@ -2666,7 +2696,17 @@ export function startNoticesOf(
       day,
       playerId: id,
     }))
-  return [...released, ...signed, ...arrived]
+  // Those who went to the market from this Club: let go, testing it, or released.
+  const wentToMarket = new Set([...Object.keys(off.expiring), ...moves.released])
+  const elsewhere = off.signings
+    .filter((s) => before.has(s.playerId) && wentToMarket.has(s.playerId) && s.clubId !== clubId)
+    .map((s): ClubNotice => ({ kind: 'signedElsewhere', day, playerId: s.playerId, clubId: s.clubId }))
+  const unsigned = off.departures
+    .filter(
+      (d) => d.clubId === clubId && d.reason === 'unsigned' && wentToMarket.has(d.playerId),
+    )
+    .map((d): ClubNotice => ({ kind: 'unsigned', day, playerId: d.playerId }))
+  return [...released, ...signed, ...arrived, ...elsewhere, ...unsigned]
 }
 
 /** Whether a Club plays on the next day that has Fixtures. */
@@ -3012,6 +3052,23 @@ export function averagedClubSalaries(state: SeasonState): Record<ClubId, number>
     state.clubs.map((club) => [
       club.id,
       (state.floorCharged[club.id] ?? 0) + (floorPayroll(state, club) * span) / days,
+    ]),
+  )
+}
+
+/**
+ * Each Club's cap charge over the whole regular Season, as a share of the cap
+ * (ADR-031, #165): what has been charged so far, and today's counted payroll for
+ * the days not yet charged. What a Club stands against the cap with.
+ */
+export function projectedCapCharges(state: SeasonState): Record<ClubId, number> {
+  const { first, last } = state.regularSeason
+  const days = last - first + 1
+  const span = Math.max(0, last - Math.max(state.capChargedTo, first - 1))
+  return Object.fromEntries(
+    state.clubs.map((club) => [
+      club.id,
+      (state.capCharged[club.id] ?? 0) + (countedPayroll(state, club) * span) / days,
     ]),
   )
 }

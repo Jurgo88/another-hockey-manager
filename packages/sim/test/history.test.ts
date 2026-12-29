@@ -37,6 +37,17 @@ describe('Season history and careers', () => {
     ])
   })
 
+  it('keeps each rostered Player’s contract as the Season ended (#165)', () => {
+    for (const [i, season] of run.seasons.entries()) {
+      const contracts = new Map(run.contracts[i]!.map((e) => [e.playerId, e.contract]))
+      expect(season.roster.length).toBeGreaterThan(0)
+      for (const entry of season.roster) {
+        expect(entry.contract).toBeDefined()
+        expect(entry.contract).toEqual(contracts.get(entry.playerId))
+      }
+    }
+  })
+
   it('gives each Club one line a Season, with its places and how far it went', () => {
     const lines = run.clubs.map((club) => clubHistory(run.seasons, club.id))
     for (const history of lines) expect(history.map((line) => line.year)).toEqual([1, 2])

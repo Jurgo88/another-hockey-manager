@@ -20,6 +20,7 @@ import {
   contractedSeason,
   countedPayroll,
   deadlineOf,
+  projectedCapCharges,
   goesDownFree,
   isSeasonOver,
   nextSeason,
@@ -604,6 +605,26 @@ describe('the cap by the day and long-term injury relief (ADR-031)', () => {
     const payroll = countedPayroll(start, club)
     if (activeOf(one.clubs[0]!).length === activeOf(club).length) {
       expect(one.capCharged[club.id]).toBeCloseTo((payroll * days) / (last - first + 1), 9)
+    }
+  })
+
+  it('projects the whole regular Season’s charge: what is charged, and today’s payroll for the rest (#165)', () => {
+    const { first, last } = start.regularSeason
+    const days = last - first + 1
+    for (const club of start.clubs) {
+      expect(projectedCapCharges(start)[club.id]).toBeCloseTo(countedPayroll(start, club), 9)
+    }
+    let mid = start
+    while (mid.capChargedTo < first + 30) mid = advanceDay(mid).state
+    for (const club of mid.clubs) {
+      const left = (last - mid.capChargedTo) / days
+      expect(projectedCapCharges(mid)[club.id]).toBeCloseTo(
+        mid.capCharged[club.id]! + countedPayroll(mid, club) * left,
+        9,
+      )
+    }
+    for (const club of regularEnd.clubs) {
+      expect(projectedCapCharges(regularEnd)[club.id]).toBe(regularEnd.capCharged[club.id])
     }
   })
 
