@@ -13,6 +13,7 @@ import {
   offseasonScoutOf,
   proposedMoves,
   runDraft,
+  runMarket,
   runReSigning,
   setRosterMoves,
   startNextSeason,
@@ -39,6 +40,14 @@ function played(state: SeasonState): SeasonState {
 }
 
 let off: Offseason
+
+/** Those of a Club whose contracts ran out after the Season. */
+const expiredOf = (o: Offseason, clubId: string): string[] =>
+  o.ended.clubs
+    .filter((c) => c.id === clubId)
+    .flatMap(contractedOf)
+    .map((p) => p.id)
+    .filter((id) => id in o.expiring)
 
 beforeAll(async () => {
   off = endSeason(played(await startSeason(31, undefined, SMALL_SEASON)))
@@ -195,6 +204,45 @@ describe('notices between Seasons', () => {
       calledUp += proposal.callUps.length
     }
     expect(calledUp).toBeGreaterThan(0)
+  })
+
+  it('tell each Club what became of those it let go or released: signed elsewhere, or unsigned (#165)', () => {
+    const drafted = runReSigning(runDraft(off))
+    const next = startNextSeason(drafted)
+    const market = runMarket(drafted)
+    let told = 0
+    for (const club of next.clubs) {
+      const notices = startNoticesOf(drafted, next, club.id)
+      const released = market.rosterMoves[club.id]?.released ?? []
+      const left = new Set([
+        ...expiredOf(drafted, club.id),
+        ...released,
+      ])
+      expect(
+        notices
+          .filter((n) => n.kind === 'signedElsewhere')
+          .map((n) => [n.playerId, n.kind === 'signedElsewhere' ? n.clubId : ''])
+          .sort(),
+      ).toEqual(
+        market.signings
+          .filter((s) => left.has(s.playerId) && s.clubId !== club.id)
+          .map((s) => [s.playerId, s.clubId])
+          .sort(),
+      )
+      expect(
+        notices
+          .filter((n) => n.kind === 'unsigned')
+          .map((n) => n.playerId)
+          .sort(),
+      ).toEqual(
+        market.departures
+          .filter((d) => d.reason === 'unsigned' && left.has(d.playerId))
+          .map((d) => d.playerId)
+          .sort(),
+      )
+      told += notices.filter((n) => n.kind === 'signedElsewhere' || n.kind === 'unsigned').length
+    }
+    expect(told).toBeGreaterThan(0)
   })
 
   it('count a class drafted only as the Season starts as called up, not joined', () => {

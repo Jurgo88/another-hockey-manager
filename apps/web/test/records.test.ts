@@ -51,6 +51,23 @@ describe('a Season record stored split (ADR-029)', () => {
     expect(own.departures.length).toBeGreaterThan(0)
   })
 
+  it('keeps each Player’s contract, and reads a row stored before contracts without one (#165)', () => {
+    const record = recordOf(first)
+    const { record: own, players } = throughJson(splitRecord(record))
+    expect(players.filter((row) => row.roster_order !== null).every((row) => row.contract)).toBe(
+      true,
+    )
+    const before = players.map((row) => ({ ...row, contract: null }))
+    const read = joinRecord(own, before)
+    expect(read.roster.some((entry) => 'contract' in entry)).toBe(false)
+    const withoutContract = (entry: (typeof record.roster)[number]) => {
+      const copy = { ...entry }
+      delete copy.contract
+      return copy
+    }
+    expect(read.roster).toEqual(record.roster.map(withoutContract))
+  })
+
   it('loses nothing of a Player who was counted but not on a Roster as it ended', () => {
     const record = recordOf(first)
     const [gone, ...stayed] = record.roster

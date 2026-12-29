@@ -13,6 +13,8 @@ interface NoticeRow {
     round?: number
     pick?: number
     years?: number
+    /** The Club a Player let go signed with (#165). */
+    clubId?: string
   }
   read: boolean
 }
@@ -31,9 +33,8 @@ export default defineEventHandler(async (event) => {
     .returns<NoticeRow[]>()
   if (error) throw createError({ statusCode: 500, message: error.message })
 
-  const names = new Map(
-    playerNames(season.phase === 'season' ? season.state.clubs : season.state.ended.clubs),
-  )
+  const clubs = season.phase === 'season' ? season.state.clubs : season.state.ended.clubs
+  const names = new Map(playerNames(clubs))
   // Between Seasons the drafted are prospects, held by the Offseason alone until the next Season.
   if (season.phase === 'offseason') {
     for (const { player } of season.state.prospects) names.set(player.id, displayName(player))
@@ -63,6 +64,7 @@ export default defineEventHandler(async (event) => {
     round: details.round ?? null,
     pick: details.pick ?? null,
     years: details.years ?? null,
+    club: details.clubId ? (clubs.find((c) => c.id === details.clubId)?.name ?? details.clubId) : null,
     ...injuryLength(details),
   }))
 })

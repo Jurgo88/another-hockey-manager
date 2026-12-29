@@ -5,6 +5,7 @@ const sections = [
   { to: '/', key: 'nav.overview' },
   { to: '/notices', key: 'nav.notices' },
   { to: '/roster', key: 'nav.roster' },
+  { to: '/payroll', key: 'nav.payroll' },
   { to: '/lineup', key: 'nav.lineup' },
   { to: '/tactics', key: 'nav.tactics' },
   { to: '/fixtures', key: 'nav.fixtures' },

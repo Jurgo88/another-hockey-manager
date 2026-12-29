@@ -6,6 +6,7 @@ import {
   type PlayerId,
   type SeasonRecord,
 } from '@ahm/sim'
+import { contractView, type ContractView } from './contracts'
 import { joinRecord, type PlayerSeasonRow, type StoredRecord } from './records'
 
 const ROWS_PER_READ = 500
@@ -20,8 +21,13 @@ export interface StoredSeasonRecord {
 /** A `player_seasons` row with the year it belongs to. */
 export type YearRow = PlayerSeasonRow & { year: number }
 
-/** A career line, with the Player's age and position in that Season. */
-export type CareerLine<S> = CareerSeason<S> & { age: number | null; position: string | null }
+/** A career line, with the Player's age, position and contract in that Season. */
+export type CareerLine<S> = CareerSeason<S> & {
+  age: number | null
+  position: string | null
+  /** As the Season ended (#165); null without one, and in Seasons stored before. */
+  contract: ContractView | null
+}
 
 /**
  * A Player's career, read through the folds of `stats/history.ts` (ADR-025):
@@ -42,7 +48,12 @@ export function careerOf(
   )
   const withAge = <S>(line: CareerSeason<S>): CareerLine<S> => {
     const row = rows.find((candidate) => candidate.year === line.year)
-    return { ...line, age: row?.age ?? null, position: row?.position ?? null }
+    return {
+      ...line,
+      age: row?.age ?? null,
+      position: row?.position ?? null,
+      contract: contractView(row?.contract),
+    }
   }
   if (goalie) {
     const lines = goalieCareer(seasons, playerId)
@@ -70,7 +81,7 @@ export async function loadPlayerRows(careerId: string, playerId: PlayerId): Prom
   const { data, error } = await dataClient()
     .from('player_seasons')
     .select(
-      'year, player_id, goalie, roster_order, club_id, age, position, level, regular, playoffs',
+      'year, player_id, goalie, roster_order, club_id, age, position, level, regular, playoffs, contract',
     )
     .eq('career_id', careerId)
     .eq('player_id', playerId)

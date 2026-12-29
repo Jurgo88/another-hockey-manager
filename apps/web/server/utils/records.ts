@@ -1,4 +1,5 @@
 import type {
+  Contract,
   GoalieStats,
   NaturalPosition,
   PlayerId,
@@ -30,6 +31,8 @@ export interface PlayerSeasonRow {
   level: number | null
   regular: SkaterStats | GoalieStats | null
   playoffs: SkaterStats | GoalieStats | null
+  /** His contract as the Season ended (#165); null without one, and in rows stored before. */
+  contract: Contract | null
 }
 
 export function splitRecord(record: SeasonRecord): {
@@ -51,6 +54,7 @@ export function splitRecord(record: SeasonRecord): {
         level: null,
         regular: null,
         playoffs: null,
+        contract: null,
       }
       rows.set(playerId, found)
     }
@@ -64,6 +68,7 @@ export function splitRecord(record: SeasonRecord): {
       age: entry.age,
       position: entry.position,
       level: entry.level,
+      contract: entry.contract ?? null,
     })
   })
   for (const part of ['regular', 'playoffs'] as const) {
@@ -103,6 +108,7 @@ export function joinRecord(stored: StoredRecord, rows: readonly PlayerSeasonRow[
       age: row.age!,
       position: row.position as NaturalPosition,
       level: row.level!,
+      ...(row.contract ? { contract: row.contract } : {}),
     }))
 
   return { ...own, totals: { regular: part('regular'), playoffs: part('playoffs') }, roster }

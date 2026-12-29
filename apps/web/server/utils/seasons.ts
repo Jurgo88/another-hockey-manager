@@ -307,7 +307,7 @@ export async function loadRecord(careerId: string, year: number): Promise<Season
   for (let from = 0; ; from += PLAYERS_PER_WRITE) {
     const page = await client
       .from('player_seasons')
-      .select('player_id, goalie, roster_order, club_id, age, position, level, regular, playoffs')
+      .select('player_id, goalie, roster_order, club_id, age, position, level, regular, playoffs, contract')
       .eq('career_id', careerId)
       .eq('year', year)
       .order('player_id')

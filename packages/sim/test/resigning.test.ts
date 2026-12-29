@@ -5,7 +5,7 @@ import type { Player } from '../src/domain/player.js'
 import { expectedLevel } from '../src/develop/index.js'
 import { ACTIVE_SIZE, ROSTER_SIZE } from '../src/domain/roster.js'
 import { assignedClub } from '../src/farm/index.js'
-import { askingContract, payroll } from '../src/generate/contracts.js'
+import { askingContract, deadCharge, payroll } from '../src/generate/contracts.js'
 import { createRng } from '../src/rng/index.js'
 import {
   advanceDay,
@@ -14,10 +14,13 @@ import {
   expiringPlayers,
   InvalidReSigningsError,
   isSeasonOver,
+  offseasonPayroll,
   offseasonScoutOf,
   proposedReSignings,
   reSigningNoticesOf,
+  reSigningPayroll,
   reSigningViolations,
+  rosterMovesPayroll,
   runDraft,
   runReSigning,
   setReSignings,
@@ -146,6 +149,20 @@ describe('the re-signing window', () => {
         expect(free.has(player.id)).toBe(true)
       }
       expect(payrollAhead(after)).toBeLessThanOrEqual(1 + 1e-9)
+    }
+  })
+
+  it('counts the payroll ahead as the windows do, an expired contract counting nothing (#165)', () => {
+    const closed = runReSigning(window)
+    for (const club of window.clubs) {
+      const before = reSigningPayroll(window, club.id, [])
+      expect(offseasonPayroll(window, club.id)).toBeCloseTo(before.before, 12)
+      expect(before.after).toBeCloseTo(before.before, 12)
+      const after = closed.clubs.find((c) => c.id === club.id)!
+      const dead = deadCharge(closed.deadMoney[club.id])
+      expect(offseasonPayroll(closed, club.id)).toBeCloseTo(payrollAhead(after) + dead, 12)
+      const none = rosterMovesPayroll(closed, club.id, { callUps: [], releases: [] })
+      expect(none.after).toBeCloseTo(none.before, 12)
     }
   })
 

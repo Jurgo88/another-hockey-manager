@@ -26,6 +26,8 @@ export default defineEventHandler(async (event) => {
 
   return {
     clubName: club.name,
+    // Contracts as the Season stands, or as it ended between Seasons (#165).
+    currency: state.capRules.upperLimit,
     skaters: club.skaters.map((skater) => {
       const stats = skaters[skater.id]
       return {
@@ -33,6 +35,7 @@ export default defineEventHandler(async (event) => {
         name: `${skater.firstName} ${skater.lastName}`,
         position: skater.preferredPositions[0],
         age: skater.age,
+        contract: contractView(skater.contract),
         place: places.get(skater.id) ?? null,
         attributes: shownAttributes(skater.attributes, skater.provenance, byConfidence),
         gamesPlayed: stats?.gamesPlayed ?? 0,
@@ -51,6 +54,7 @@ export default defineEventHandler(async (event) => {
         id: goalie.id,
         name: `${goalie.firstName} ${goalie.lastName}`,
         age: goalie.age,
+        contract: contractView(goalie.contract),
         place: places.get(goalie.id) ?? null,
         attributes: shownAttributes(goalie.attributes, goalie.provenance, byConfidence),
         gamesPlayed: stats?.gamesPlayed ?? 0,

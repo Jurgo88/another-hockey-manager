@@ -1,3 +1,4 @@
+import type { Contract } from '../domain/contract.js'
 import type { DraftPick } from '../domain/draft.js'
 import type { ClubId, Departure, NaturalPosition, PlayerId } from '../domain/player.js'
 import type { PlayoffState } from '../domain/playoff.js'
@@ -48,6 +49,11 @@ export interface RosterEntry {
   position: NaturalPosition
   /** His level (ADR-020) as the Season ended, before he developed. */
   level: number
+  /**
+   * His contract as the Season ended, before it lost a Season (ADR-030, #165).
+   * Absent from records kept before contracts were, and for a Player without one.
+   */
+  contract?: Contract
 }
 
 /** How far a Club went in the playoffs: the last round it played, from 1. */

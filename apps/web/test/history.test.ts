@@ -23,8 +23,10 @@ function played(state: SeasonState): SeasonState {
 }
 
 /** A career line without what only a stored row adds. */
-const withoutAge = <L extends { age: unknown; position: unknown }>(line: L) =>
-  Object.fromEntries(Object.entries(line).filter(([key]) => key !== 'age' && key !== 'position'))
+const withoutAge = <L extends { age: unknown; position: unknown; contract: unknown }>(line: L) =>
+  Object.fromEntries(
+    Object.entries(line).filter(([key]) => !['age', 'position', 'contract'].includes(key)),
+  )
 
 /** History and careers read from what the application stores (ADR-025, ADR-029, #93). */
 describe('a career read from stored records', () => {
@@ -57,6 +59,8 @@ describe('a career read from stored records', () => {
     expect(career.totals).toEqual(careerTotals(expected))
     expect(career.lines.length).toBeGreaterThan(1)
     expect(career.lines.every((line) => line.age !== null)).toBe(true)
+    // Each Season's contract as it ended, from the record (#165).
+    expect(career.lines.every((line) => line.contract !== null)).toBe(true)
   })
 
   it('gives a Goalie his lines', () => {

@@ -181,3 +181,18 @@ the `Offseason`, so they hang from that row and the Manager reads them before
 he decides. Call-ups, releases, expired rights and the fill are known as the
 next Season starts, and hang from its row. Names come from `players`, which
 keeps those who have left.
+
+## Amendment, 2026-12-29: contracts in the record (#165)
+
+The author chose on 2026-12-29 to store a Player's contract with the rest of
+his part of the record. `player_seasons` gains a nullable `contract` column,
+JSON, beside the counts. A row stored before the column has none, and a career
+page shows its Seasons without a contract; the state those Seasons ended with
+is gone, so nothing could fill them in. Separate columns for the cap hit, the
+term, the kind and the status were the alternative; nothing queries them, and
+they would widen the table for every field a contract may gain. A Club's dead
+money is not added to `seasons.record` until a screen needs it.
+
+The round trip test holds the contract too: a record stored and read back is
+the record `recordOf` made, and a row without a contract reads back as a Roster
+entry without one.

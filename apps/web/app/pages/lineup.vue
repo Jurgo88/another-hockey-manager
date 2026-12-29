@@ -3,6 +3,7 @@ import type { Lineup } from '@ahm/sim'
 import type { LineupPage } from '~~/shared/types/lineup'
 
 const { t } = useI18n()
+const { money, percent } = useMoney()
 
 const { data, refresh } = await useFetch<LineupPage>('/api/lineup', {
   headers: useRequestHeaders(['cookie']),
@@ -27,6 +28,24 @@ function reset() {
   dirty.value = false
   problems.value = []
 }
+
+/**
+ * In the playoffs, what the Lineup being set costs against the full cap: the
+ * dressed Players' cap hits and the Club's dead money (ADR-031, #165).
+ */
+const playoffCharge = computed(() => {
+  const cap = data.value?.playoffCap
+  const lineup = draft.value
+  if (!cap || !lineup) return null
+  const hits = new Map(data.value!.players.map((p) => [p.id, p.capHit ?? 0]))
+  const dressed = [
+    lineup.starter,
+    lineup.backup,
+    ...lineup.lines.flatMap((line) => [line.leftWing, line.centre, line.rightWing]),
+    ...lineup.pairings.flatMap((pairing) => [pairing.leftDefence, pairing.rightDefence]),
+  ]
+  return dressed.reduce((sum, id) => sum + (hits.get(id) ?? 0), cap.dead)
+})
 
 async function save() {
   failure.value = null
@@ -55,6 +74,18 @@ async function save() {
     </div>
   </header>
   <p class="muted">{{ t('lineup.help') }}</p>
+  <p
+    v-if="playoffCharge !== null && data?.playoffCap"
+    :class="playoffCharge > 1 + 1e-9 ? 'error' : 'strong'"
+  >
+    {{
+      t('lineup.playoffCap', {
+        charge: money(playoffCharge, data.playoffCap.currency),
+        cap: money(1, data.playoffCap.currency),
+        share: percent(playoffCharge),
+      })
+    }}
+  </p>
   <p v-if="data?.locked" class="error">{{ t('errors.fixtureFollowed') }}</p>
   <p v-if="saved" class="strong">{{ t('lineup.saved') }}</p>
   <p v-if="failure" class="error" role="alert">{{ t(failure) }}</p>

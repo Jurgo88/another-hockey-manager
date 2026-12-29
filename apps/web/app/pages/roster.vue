@@ -30,6 +30,9 @@ const strong = ({ low, high }: { low: number; high: number }) => {
           <th>{{ t('roster.position') }}</th>
           <th>{{ t('roster.place') }}</th>
           <th>{{ t('roster.age') }}</th>
+          <th>{{ t('contract.capHit') }}</th>
+          <th>{{ t('contract.years') }}</th>
+          <th>{{ t('contract.status') }}</th>
           <th>{{ t('attributes.shootingShort') }}</th>
           <th>{{ t('attributes.passingShort') }}</th>
           <th>{{ t('attributes.speedShort') }}</th>
@@ -53,6 +56,7 @@ const strong = ({ low, high }: { low: number; high: number }) => {
           <td>{{ skater.position }}</td>
           <td>{{ skater.place ?? '-' }}</td>
           <td>{{ skater.age }}</td>
+          <ContractCells :contract="skater.contract" :currency="roster?.currency ?? 0" />
           <td :class="strong(skater.attributes.shooting)">{{ shown(skater.attributes.shooting) }}</td>
           <td :class="strong(skater.attributes.passing)">{{ shown(skater.attributes.passing) }}</td>
           <td :class="strong(skater.attributes.speed)">{{ shown(skater.attributes.speed) }}</td>
@@ -69,6 +73,7 @@ const strong = ({ low, high }: { low: number; high: number }) => {
       </tbody>
     </table>
   </section>
+  <p class="muted">{{ t('contract.help') }}</p>
   <section class="sheet">
     <h2>{{ t('leaders.goalies') }}</h2>
     <table>
@@ -77,6 +82,9 @@ const strong = ({ low, high }: { low: number; high: number }) => {
           <th class="name">{{ t('box.player') }}</th>
           <th>{{ t('roster.place') }}</th>
           <th>{{ t('roster.age') }}</th>
+          <th>{{ t('contract.capHit') }}</th>
+          <th>{{ t('contract.years') }}</th>
+          <th>{{ t('contract.status') }}</th>
           <th>{{ t('attributes.reflexes') }}</th>
           <th>{{ t('attributes.positioning') }}</th>
           <th>{{ t('attributes.reboundControl') }}</th>
@@ -92,6 +100,7 @@ const strong = ({ low, high }: { low: number; high: number }) => {
           </td>
           <td>{{ goalie.place ?? '-' }}</td>
           <td>{{ goalie.age }}</td>
+          <ContractCells :contract="goalie.contract" :currency="roster?.currency ?? 0" />
           <td>{{ shown(goalie.attributes.reflexes) }}</td>
           <td>{{ shown(goalie.attributes.positioning) }}</td>
           <td>{{ shown(goalie.attributes.reboundControl) }}</td>

@@ -387,6 +387,18 @@ scorers) come from a generated league that is not in equilibrium with
 development, which calibration does not move; a first Season in equilibrium is
 its own task, #163, with an ADR.
 
+#163 was closed on 2026-12-29: the author accepts the league's drift over ten
+Seasons, and revisits it only if play suffers.
+
+Item 10 is done in #165. Between the draft and the Roster window a Manager now
+keeps or lets go each Player whose contract ran out, at his ask for the term he
+chooses, and closes the window himself (ADR-032 amendment). Contracts show on
+the Roster and in a Player's career, the Roster window shows each buyout, a
+payroll page shows the cap, the floor, the budget, dead money and what is signed
+for the Seasons ahead, and the Lineup shows the playoff cap. A record keeps each
+Player's contract, stored in `player_seasons` (ADR-025 and ADR-029 amendments).
+The market, trades, the farm and waivers stay with the assistant until item 11.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

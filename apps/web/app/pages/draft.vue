@@ -42,7 +42,13 @@ const mine = computed(() => (room.value?.picks ?? []).filter((pick) => pick.mine
       <template v-if="room.made || !room.clock">
         <h2>{{ t('draft.madeTitle') }}</h2>
         <p style="padding: 0 10px">
-          <NuxtLink to="/moves" class="button button-go button-link">{{
+          <NuxtLink
+            v-if="room.step === 'resign'"
+            to="/resign"
+            class="button button-go button-link"
+            >{{ t('draft.toReSign') }}</NuxtLink
+          >
+          <NuxtLink v-else to="/moves" class="button button-go button-link">{{
             t('draft.toMoves')
           }}</NuxtLink>
         </p>

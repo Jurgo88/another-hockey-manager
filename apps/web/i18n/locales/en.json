@@ -34,7 +34,7 @@
     "playoffs_missed": "Missed the playoffs.",
     "playoffsLost": "Out of the playoffs in round {round}.",
     "playoffs_champion": "Won the championship.",
-    "assistantDecides": "Draft your prospects and set your call-ups and releases, or leave them to your assistant.",
+    "assistantDecides": "Draft your prospects, re-sign or let go the Players whose contracts ran out, and set your call-ups and releases, or leave them to your assistant.",
     "startNext": "Start Season {year}",
     "signOut": "Sign out",
     "nextTitle": "Next up",
@@ -51,7 +51,8 @@
     "keepFollowing": "Back to my Fixture",
     "toDraft": "Go to the draft",
     "draftResults": "Draft results",
-    "toMoves": "Roster moves"
+    "toMoves": "Roster moves",
+    "toReSign": "Re-sign Players"
   },
   "errors": {
     "signedOut": "Please sign in.",
@@ -81,7 +82,9 @@
     "draftFirst": "Make the draft first.",
     "invalidMoves": "Those moves break the rules.",
     "noHistory": "That Season has not been played in this career.",
-    "noPlayer": "This career has no such Player."
+    "noPlayer": "This career has no such Player.",
+    "reSigningClosed": "The re-signing window has closed.",
+    "invalidReSignings": "Those re-signings break the rules."
   },
   "nav": {
     "label": "Main menu",
@@ -94,7 +97,8 @@
     "lineup": "Lineup",
     "tactics": "Tactics",
     "notices": "Inbox",
-    "history": "History"
+    "history": "History",
+    "payroll": "Payroll"
   },
   "decided": {
     "regulation": "Regulation",
@@ -189,7 +193,8 @@
     "outOfPosition": "out of position",
     "assistant": "Let the assistant pick",
     "assistantHelp": "Your assistant coach picks the best Lineup from the fit Players. Your Tactics stay, and nothing counts until you save.",
-    "fatigueHelp": "Energy, 100 for a fully rested Skater. It falls during play, and tired Skaters lose their attack first. It recovers a little at the intermissions."
+    "fatigueHelp": "Energy, 100 for a fully rested Skater. It falls during play, and tired Skaters lose their attack first. It recovers a little at the intermissions.",
+    "playoffCap": "Playoff cap: the dressed Lineup and dead money cost {charge} of {cap} ({share}%)."
   },
   "tactics": {
     "style": "Style of play",
@@ -317,7 +322,9 @@
     "signed": "signed his entry-level contract and plays on loan.",
     "joined": "joined the Club.",
     "reSigned": "signed again at his ask, for {years} Seasons.",
-    "letGo": "was not offered a new contract and left the league."
+    "letGo": "was not offered a new contract and became a free agent.",
+    "testsMarket": "was offered a new contract but tests the market first; the offer stands in its first round.",
+    "signedElsewhere": "signed with {club} as a free agent."
   },
   "draft": {
     "title": "Draft before Season {year}",
@@ -341,7 +348,8 @@
       "forward": "Forwards ({count})",
       "defence": "Defencemen ({count})",
       "goalie": "Goalies ({count})"
-    }
+    },
+    "toReSign": "On to re-signing"
   },
   "moves": {
     "title": "Roster moves before Season {year}",
@@ -366,13 +374,18 @@
       "alreadySigned": "{name} has signed already.",
       "tooManyContracts": "The Club would hold {count} contracts, more than the {max} allowed.",
       "cannotDress": "With these moves the Club could not dress a Lineup.",
-      "overCap": "With these moves the Club would pay {payroll}% of the cap, above it."
+      "overCap": "With these moves the Club would pay {payroll}% of the cap, above it.",
+      "overBudget": "With these moves the Club would pay {payroll}% of the cap, above its budget of {budget}%."
     },
     "group": {
       "forward": "forwards",
       "defence": "defencemen",
       "goalie": "Goalies"
-    }
+    },
+    "buyout": "Buyout",
+    "buyoutOf": "{capHit} × {years}",
+    "payroll": "Payroll ahead: {before}, with these moves {after}, budget {budget}.",
+    "buyoutHelp": "A release is a buyout: what is left of his contract stays as dead money, spread over twice the Seasons left."
   },
   "history": {
     "title": "Club history",
@@ -392,6 +405,94 @@
     "playoffSave": "Playoff SV%",
     "playoffPoints": "Playoff P",
     "underWay": "(under way)",
-    "total": "Total"
+    "total": "Total",
+    "contract": "Contract"
+  },
+  "contract": {
+    "capHit": "Cap hit",
+    "years": "Yrs",
+    "status": "Status",
+    "none": "—",
+    "kind": {
+      "entry-level": "ELC",
+      "standard": ""
+    },
+    "onExpiry": {
+      "restricted": "RFA",
+      "unrestricted": "UFA"
+    },
+    "expired": "ran out",
+    "retained": "retained",
+    "help": "ELC: entry-level contract. RFA and UFA: what the Player becomes when it runs out, restricted or unrestricted.",
+    "current": "Contract: {capHit} a Season, {years} Seasons left",
+    "currentExpired": "Contract: ran out, waits on the re-signing window",
+    "free": "No contract."
+  },
+  "payroll": {
+    "title": "Payroll",
+    "seasonTitle": "Season {year}",
+    "aheadTitle": "Season {year}, ahead",
+    "cap": "Cap",
+    "floor": "Floor",
+    "budget": "Budget",
+    "minimum": "League minimum",
+    "today": "Counted today",
+    "charged": "Charged so far",
+    "projected": "Regular Season, projected",
+    "averaged": "Averaged Club Salary, projected",
+    "playoffCap": "Playoff Lineup with dead money",
+    "ahead": "Payroll for the Season ahead",
+    "room": "Room under the budget",
+    "todayHelp": "The cap is charged day by day through the regular Season: what counts today, a Player on long-term injury relief and the farm’s buried allowance aside.",
+    "averagedHelp": "The floor is held against the Averaged Club Salary over the regular Season.",
+    "aheadHelp": "Between Seasons: every contract that runs on, dead money, and each open place on the active Roster at the minimum. A Club below the floor when the Season starts has its lowest contracts raised to it.",
+    "playoffHelp": "In the playoffs the dressed Lineup plus dead money must fit under the full cap.",
+    "contracts": "Contracts",
+    "where": "Where",
+    "whereKind": {
+      "active": "Roster",
+      "farm": "Farm",
+      "waivers": "Waivers"
+    },
+    "longTerm": "LTIR",
+    "dead": "Dead money",
+    "deadNone": "No dead money.",
+    "deadYears": "Seasons left",
+    "commitments": "Committed by Season",
+    "season": "Season",
+    "total": "Total",
+    "share": "% of cap",
+    "expiring": "{count} contracts ran out: they count nothing until signed again."
+  },
+  "resign": {
+    "title": "Re-signing before Season {year}",
+    "help": "Each Player whose contract ran out asks a price by the role he had last Season; the term you choose sets it, since it decides whether he is restricted when it runs out. Keep him at his ask, or let him go to the market.",
+    "restrictedHelp": "A restricted Player (RFA) stays when you re-sign him: that is his qualifying offer.",
+    "unrestrictedHelp": "An unrestricted Player (UFA) may still test the market, about {rate} in 100: your offer then stands in its first round.",
+    "useAssistant": "Use the assistant’s",
+    "save": "Save my re-signings",
+    "close": "Re-sign and go on",
+    "ownHelp": "These are your own re-signings. The assistant’s are a click away.",
+    "assistantHelp": "These are the assistant’s re-signings. Change them and save to make them yours.",
+    "saved": "Saved. They are made when you go on.",
+    "keep": "Keep",
+    "term": "Term",
+    "ask": "Ask",
+    "expired": "Expired",
+    "role": "Role",
+    "last": "Last Season",
+    "roleOf": "{rank}. of {regulars}",
+    "none": "No contract of your Club ran out.",
+    "payroll": "Payroll ahead",
+    "after": "with these",
+    "perSeason": "{years} Seasons",
+    "drawn": "his choice",
+    "violation": {
+      "notExpiring": "{name}’s contract has not run out.",
+      "reSignedTwice": "{name} is re-signed twice.",
+      "termOutOfRange": "{name} may sign for 1 to {max} Seasons, not {years}.",
+      "overCap": "With these re-signings the Club would pay {payroll}% of the cap, above it.",
+      "overBudget": "With these re-signings the Club would pay {payroll}% of the cap, above its budget of {budget}%."
+    }
   }
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const { money, percent } = useMoney()
 
 const { data: page, refresh } = await useFetch('/api/moves', {
   headers: useRequestHeaders(['cookie']),
@@ -27,11 +28,26 @@ const names = computed(
     ),
 )
 
+/** The payroll for the Season ahead the moves shown leave, buyouts included (#165). */
+const after = ref<number | null>(page.value?.payroll.after ?? null)
+async function check() {
+  try {
+    const result = await $fetch('/api/moves/check', {
+      method: 'POST',
+      body: { callUps: [...callUps.value], releases: [...releases.value] },
+    })
+    after.value = result.payroll
+  } catch {
+    after.value = null
+  }
+}
+
 function toggle(set: Set<string>, id: string) {
   if (set.has(id)) set.delete(id)
   else set.add(id)
   saved.value = false
   problems.value = []
+  void check()
 }
 
 interface Violation {
@@ -41,6 +57,7 @@ interface Violation {
   count?: number
   max?: number
   payroll?: number
+  budget?: number
 }
 
 async function save(moves: { callUps: string[]; releases: string[] }) {
@@ -50,6 +67,7 @@ async function save(moves: { callUps: string[]; releases: string[] }) {
     await $fetch('/api/moves', { method: 'PUT', body: moves })
     await refresh()
     if (page.value) load(page.value.declared ?? page.value.proposal)
+    after.value = page.value?.payroll.after ?? null
     saved.value = true
   } catch (error) {
     const data = (error as { data?: { data?: unknown } }).data?.data
@@ -60,7 +78,8 @@ async function save(moves: { callUps: string[]; releases: string[] }) {
           group: v.group ? t(`moves.group.${v.group}`) : '',
           count: v.count ?? 0,
           max: v.max ?? 0,
-          payroll: ((v.payroll ?? 0) * 100).toFixed(1),
+          payroll: percent(v.payroll ?? 0),
+          budget: percent(v.budget ?? 0),
         }),
       )
     } else {
@@ -91,6 +110,15 @@ const useAssistant = () =>
     <p class="muted">{{ t(own ? 'moves.ownHelp' : 'moves.assistantHelp') }}</p>
     <p v-if="page.gaps.length" class="muted">
       {{ t('moves.gaps', { positions: page.gaps.join(', ') }) }}
+    </p>
+    <p class="strong">
+      {{
+        t('moves.payroll', {
+          before: money(page.payroll.before, page.currency),
+          after: after === null ? '-' : `${money(after, page.currency)} (${percent(after)} %)`,
+          budget: `${money(page.budget, page.currency)} (${percent(page.budget)} %)`,
+        })
+      }}
     </p>
     <p v-if="saved" class="strong" role="status">{{ t('moves.saved') }}</p>
     <p v-if="failure" class="error" role="alert">{{ t(failure) }}</p>
@@ -145,6 +173,10 @@ const useAssistant = () =>
             <th>{{ t('roster.position') }}</th>
             <th>{{ t('roster.age') }}</th>
             <th>{{ t('draft.level') }}</th>
+            <th>{{ t('contract.capHit') }}</th>
+            <th>{{ t('contract.years') }}</th>
+            <th>{{ t('contract.status') }}</th>
+            <th>{{ t('moves.buyout') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -161,9 +193,21 @@ const useAssistant = () =>
             <td>{{ player.position }}</td>
             <td>{{ player.age }}</td>
             <td>{{ shown(player.level) }}</td>
+            <ContractCells :contract="player.contract" :currency="page.currency" />
+            <td :class="{ strong: releases.has(player.id) }">
+              {{
+                player.buyout
+                  ? t('moves.buyoutOf', {
+                      capHit: money(player.buyout.capHit, page.currency),
+                      years: player.buyout.years,
+                    })
+                  : '-'
+              }}
+            </td>
           </tr>
         </tbody>
       </table>
     </section>
+    <p class="muted">{{ t('moves.buyoutHelp') }} {{ t('contract.help') }}</p>
   </template>
 </template>
