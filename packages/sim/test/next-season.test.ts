@@ -72,6 +72,8 @@ describe('nextSeason', () => {
       age: player.age,
       position: player.preferredPositions[0],
       level: playerLevel(player),
+      // His contract as the Season ended (#165).
+      contract: player.contract,
     })
     expect(recordOf(playToChampion(next)).departures).toEqual(next.departures)
     expect(() => recordOf(start)).toThrow(/no champion/)
