@@ -37,7 +37,7 @@ import {
   type Skater,
 } from '../domain/player.js'
 import type { PlayoffFormat, PlayoffState } from '../domain/playoff.js'
-import { ACTIVE_SIZE, ROSTER_SHAPE, type RosterProvider } from '../domain/roster.js'
+import { ACTIVE_SHAPE, ACTIVE_SIZE, ROSTER_SHAPE, type RosterProvider } from '../domain/roster.js'
 import {
   NO_SCOUTING,
   type ScoutingAssignment,
@@ -57,6 +57,7 @@ import {
 import type { StandingsRow } from '../domain/standings.js'
 import {
   pickKey,
+  tradedIds,
   type PickRef,
   type Trade,
   type TradeSide,
@@ -1113,6 +1114,17 @@ export function proposedMoves(off: Offseason, clubId: ClubId): RosterMoves {
  */
 export function setRosterMoves(off: Offseason, clubId: ClubId, moves: RosterMoves): Offseason {
   if (off.phase !== 'roster') throw new Error('The draft has not been made')
+  const violations = rosterMovesViolations(off, clubId, moves)
+  if (violations.length > 0) throw new InvalidMovesError(clubId, violations)
+  return { ...off, moves: { ...off.moves, [clubId]: moves } }
+}
+
+/** The rules a Club's moves in the Roster window break (ADR-028, ADR-031). */
+export function rosterMovesViolations(
+  off: Offseason,
+  clubId: ClubId,
+  moves: RosterMoves,
+): MovesViolation[] {
   const club = offseasonClub(off, clubId)
   const violations = movesViolations(club, off.prospects, moves, limitsOf(off))
   if (violations.length === 0) {
@@ -1127,8 +1139,7 @@ export function setRosterMoves(off: Offseason, clubId: ClubId, moves: RosterMove
     const broken = payrollViolation(payroll, before, budgetOf(club))
     if (broken) violations.push(broken)
   }
-  if (violations.length > 0) throw new InvalidMovesError(clubId, violations)
-  return { ...off, moves: { ...off.moves, [clubId]: moves } }
+  return violations
 }
 
 /**
@@ -2700,11 +2711,14 @@ export function startNoticesOf(
   const wentToMarket = new Set([...Object.keys(off.expiring), ...moves.released])
   const elsewhere = off.signings
     .filter((s) => before.has(s.playerId) && wentToMarket.has(s.playerId) && s.clubId !== clubId)
-    .map((s): ClubNotice => ({ kind: 'signedElsewhere', day, playerId: s.playerId, clubId: s.clubId }))
+    .map((s): ClubNotice => ({
+      kind: 'signedElsewhere',
+      day,
+      playerId: s.playerId,
+      clubId: s.clubId,
+    }))
   const unsigned = off.departures
-    .filter(
-      (d) => d.clubId === clubId && d.reason === 'unsigned' && wentToMarket.has(d.playerId),
-    )
+    .filter((d) => d.clubId === clubId && d.reason === 'unsigned' && wentToMarket.has(d.playerId))
     .map((d): ClubNotice => ({ kind: 'unsigned', day, playerId: d.playerId }))
   return [...released, ...signed, ...arrived, ...elsewhere, ...unsigned]
 }
@@ -4078,8 +4092,28 @@ function playoffChances(state: SeasonState): Map<ClubId, number> {
 const byAssistant = (state: SeasonState) => (clubId: ClubId) =>
   !state.managedTrades.includes(clubId)
 
+/**
+ * Whose eyes a trade is valued through: each Club's own view (ADR-035), or, for
+ * tools that measure what a trade is really worth (R-09), the truth.
+ */
+export type TradeLens = 'own' | 'truth'
+
+/** A Club's view of a Player through a lens, and the key Clubs that see alike share. */
+function lensed(
+  lens: TradeLens,
+  seen: (clubId: ClubId, player: Player) => Player,
+): Pick<TradeContext, 'view' | 'viewKey'> {
+  return lens === 'truth'
+    ? { view: (_clubId, player) => player, viewKey: () => 'truth' }
+    : { view: seen, viewKey: (clubId) => clubId }
+}
+
 /** What a trade is valued and searched in on a day of the regular Season. */
-function seasonTradeContext(state: SeasonState, day: number): TradeContext {
+function seasonTradeContext(
+  state: SeasonState,
+  day: number,
+  lens: TradeLens = 'own',
+): TradeContext {
   const { first, last } = state.regularSeason
   const chances = playoffChances(state)
   const order = [...state.standings]
@@ -4095,8 +4129,7 @@ function seasonTradeContext(state: SeasonState, day: number): TradeContext {
     rules: state.capRules,
     clubs: state.clubs,
     prospects: state.prospects,
-    view: (clubId, player) => scoutOf(state).seen(clubId, player),
-    viewKey: (clubId) => clubId,
+    ...lensed(lens, (clubId, player) => scoutOf(state).seen(clubId, player)),
     chance: (clubId) => chances.get(clubId) ?? 0.5,
     now: Math.max(0, last - Math.max(day, first) + 1) / (last - first + 1),
     year: state.year,
@@ -4115,17 +4148,24 @@ function seasonTradeContext(state: SeasonState, day: number): TradeContext {
   }
 }
 
-/** What a trade is valued and searched in between Seasons. */
-function offseasonTradeContext(off: Offseason): TradeContext {
+/**
+ * The next draft whose picks a trade between Seasons may move: this one until
+ * its first pick is made, the one after from then on.
+ */
+function offseasonNextDraft(off: Offseason): number {
   const held = off.phase !== 'draft' || off.picks.length > 0
-  const next = held ? off.year + 1 : off.year
+  return held ? off.year + 1 : off.year
+}
+
+/** What a trade is valued and searched in between Seasons. */
+function offseasonTradeContext(off: Offseason, lens: TradeLens = 'own'): TradeContext {
+  const next = offseasonNextDraft(off)
   const clubIds = off.clubs.map((c) => c.id)
   return {
     rules: off.ended.capRules,
     clubs: off.clubs,
     prospects: off.prospects,
-    view: (clubId, player) => offseasonScoutOf(off).seen(clubId, player),
-    viewKey: (clubId) => clubId,
+    ...lensed(lens, (clubId, player) => offseasonScoutOf(off).seen(clubId, player)),
     chance: () => 0.5,
     now: 1,
     year: off.year,
@@ -4155,6 +4195,8 @@ function heldViolations(
   farmRules: FarmRules,
   deadMoney: Readonly<Record<ClubId, readonly DeadMoney[]>>,
   trade: Trade,
+  /** Whether a Club already short of a Lineup may trade if it is not left shorter. */
+  shortMayTrade = false,
 ): TradeViolation[] {
   const violations: TradeViolation[] = []
   const [a, b] = trade.sides
@@ -4202,7 +4244,17 @@ function heldViolations(
     }
   }
   if (violations.length > 0) return violations
-  // Every Club can still dress a Lineup from what it holds (FR-20).
+  // Every Club can still dress a Lineup from what it holds (FR-20). In the
+  // windows after re-signing a Club whose expired contracts are gone may be
+  // short of one until the market; it may trade if it is not left shorter
+  // (#167). The assistant does not trade in those windows.
+  const shortHolding = (club: Club, players: readonly Player[]): Natural[] =>
+    shortOf({
+      ...club,
+      skaters: players.filter((p): p is Skater => !isGoalie(p)),
+      goalies: players.filter((p): p is Goalie => isGoalie(p)),
+      farm: [],
+    })
   for (const [mine, theirs] of [
     [a, b],
     [b, a],
@@ -4213,13 +4265,17 @@ function heldViolations(
       ...contractedOf(club).filter((p) => !mine.players.includes(p.id)),
       ...contractedOf(giver).filter((p) => theirs.players.includes(p.id)),
     ]
-    const held: Club = {
-      ...club,
-      skaters: after.filter((p): p is Skater => !isGoalie(p)),
-      goalies: after.filter((p): p is Goalie => isGoalie(p)),
-      farm: [],
+    const short = shortHolding(club, after)
+    if (short.length === 0) continue
+    const before = shortHolding(club, contractedOf(club))
+    const count = (list: readonly Natural[], n: Natural) => list.filter((m) => m === n).length
+    if (
+      !shortMayTrade ||
+      before.length === 0 ||
+      short.some((n) => count(short, n) > count(before, n))
+    ) {
+      violations.push({ kind: 'cannotDress', clubId: mine.clubId })
     }
-    if (shortOf(held).length > 0) violations.push({ kind: 'cannotDress', clubId: mine.clubId })
   }
   if (violations.length > 0) return violations
   // Contracts: a Club may not go above the 50 by a trade (Article 10); a loan is not counted.
@@ -4291,18 +4347,18 @@ export function tradeViolations(
 /** The rules a trade between Seasons breaks (ADR-033): the cap on the Season ahead and the 50 contracts. */
 export function offseasonTradeViolations(off: Offseason, trade: Trade): TradeViolation[] {
   if (off.phase === 'closed') return [{ kind: 'closed' }]
-  const held = off.phase !== 'draft' || off.picks.length > 0
   const ended = off.ended
   const violations = heldViolations(
     off.clubs,
     off.prospects,
     off.pickOwners,
-    tradableYears(held ? off.year + 1 : off.year),
+    tradableYears(offseasonNextDraft(off)),
     ended.draftFormat.rounds,
     ended.capRules,
     ended.farmRules,
     off.deadMoney,
     trade,
+    off.phase === 'resign' || off.phase === 'roster',
   )
   if (violations.length > 0) return violations
   const after = tradedOffseason(off, trade)
@@ -4422,7 +4478,7 @@ function applyTrade(
 function tradedSeason(state: SeasonState, trade: Trade, day: number): SeasonState {
   // Each Club places and dresses its Players by what it sees of them (ADR-035).
   const scout = scoutOf(state)
-  const traded = applyTrade(
+  const placed = applyTrade(
     state.clubs,
     state.prospects,
     state.pickOwners,
@@ -4437,6 +4493,10 @@ function tradedSeason(state: SeasonState, trade: Trade, day: number): SeasonStat
       return active ? withPlayers(club, [player]) : { ...club, farm: [...farmOf(club), player] }
     },
   )
+  const traded = {
+    ...placed,
+    clubs: placed.clubs.map((club) => withTwoGoalies(state, club, trade, day)),
+  }
   const seenOf = (clubId: ClubId) =>
     seenClub(
       scout,
@@ -4484,6 +4544,35 @@ function tradedSeason(state: SeasonState, trade: Trade, day: number): SeasonStat
   }
 }
 
+/**
+ * A Club a trade during a Season leaves with fewer than two Goalies on its
+ * active Roster calls up the best of its farm's, as part of the trade, so the
+ * trade is held to the cap with him (#167). The assistant trades no Goalie
+ * during a Season; a Manager may, and a Club at the cap could otherwise afford
+ * no call-up and dress a Goalie it no longer holds.
+ */
+function withTwoGoalies(state: SeasonState, club: Club, trade: Trade, day: number): Club {
+  const moved = new Set(tradedIds(trade))
+  const anyGoalie = state.clubs.some((c) =>
+    contractedOf(c).some((p) => isGoalie(p) && moved.has(p.id)),
+  )
+  if (!anyGoalie || !trade.sides.some((s) => s.clubId === club.id)) return club
+  const scout = scoutOf(state)
+  const level = (p: Player) => playerLevel(scout.seen(club.id, p))
+  const fit = (p: Player) => daysOut(state, p.id, day) === 0
+  let current = club
+  while (current.goalies.length < ACTIVE_SHAPE.goalies) {
+    const best = farmOf(current)
+      .filter(isGoalie)
+      .sort(
+        (a, b) => Number(fit(b)) - Number(fit(a)) || level(b) - level(a) || (a.id < b.id ? -1 : 1),
+      )[0]
+    if (!best) break
+    current = afterFarmMoves(current, [{ kind: 'calledUp', clubId: club.id, playerId: best.id }])
+  }
+  return current
+}
+
 /** A phase between Seasons after a trade: a Player joins his new Club's Players, held as one (ADR-036). */
 function tradedOffseason(off: Offseason, trade: Trade): Offseason {
   const traded = applyTrade(
@@ -4494,14 +4583,43 @@ function tradedOffseason(off: Offseason, trade: Trade): Offseason {
     trade,
     (club, player) => withPlayers(club, [player]),
   )
-  return {
-    ...off,
-    clubs: traded.clubs,
-    prospects: traded.prospects,
-    pickOwners: traded.pickOwners,
-    deadMoney: traded.deadMoney,
-    trades: [...off.trades, trade],
+  return withDeclarationsChecked(
+    {
+      ...off,
+      clubs: traded.clubs,
+      prospects: traded.prospects,
+      pickOwners: traded.pickOwners,
+      deadMoney: traded.deadMoney,
+      trades: [...off.trades, trade],
+    },
+    trade.sides.map((s) => s.clubId),
+  )
+}
+
+/**
+ * The open window's declarations of Clubs a trade changed, checked again
+ * (#167): re-signings that now break the cap or the budget, or Roster moves
+ * that name a Player gone or no longer fit, give way to the assistant's
+ * proposal. The assistant trades only as the draft window opens and after the
+ * market, when nothing is declared, so only a Manager's trade can drop one.
+ */
+function withDeclarationsChecked(off: Offseason, clubIds: readonly ClubId[]): Offseason {
+  let { reSignings, moves } = off
+  for (const clubId of clubIds) {
+    const declared = reSignings[clubId]
+    if (
+      off.phase === 'resign' &&
+      declared &&
+      reSigningViolations(off, clubId, declared).length > 0
+    ) {
+      reSignings = Object.fromEntries(Object.entries(reSignings).filter(([id]) => id !== clubId))
+    }
+    const moved = moves[clubId]
+    if (off.phase === 'roster' && moved && rosterMovesViolations(off, clubId, moved).length > 0) {
+      moves = Object.fromEntries(Object.entries(moves).filter(([id]) => id !== clubId))
+    }
   }
+  return reSignings === off.reSignings && moves === off.moves ? off : { ...off, reSignings, moves }
 }
 
 /**
@@ -4620,6 +4738,83 @@ export function proposeOffseasonTrade(
   return { off: tradedOffseason(off, trade), made: true, violations: [] }
 }
 
+/** Declares the same between Seasons: it holds for the windows left and the Seasons after. */
+export function setOffseasonManagesTrades(
+  off: Offseason,
+  clubId: ClubId,
+  manages: boolean,
+): Offseason {
+  return { ...off, ended: setManagesTrades(off.ended, clubId, manages) }
+}
+
+/** The picks a Club owns that a trade may move on the next day of a Season (ADR-033, #167). */
+export function tradablePicksOf(state: SeasonState, clubId: ClubId): PickRef[] {
+  return ownedPicks(
+    state.draftFormat,
+    state.clubs.map((c) => c.id),
+    tradableYears(nextDraftOf(state)),
+    state.pickOwners,
+    clubId,
+  )
+}
+
+/** The picks a Club owns that a trade may move in the window open between Seasons (#167). */
+export function offseasonTradablePicksOf(off: Offseason, clubId: ClubId): PickRef[] {
+  return ownedPicks(
+    off.ended.draftFormat,
+    off.clubs.map((c) => c.id),
+    tradableYears(offseasonNextDraft(off)),
+    off.pickOwners,
+    clubId,
+  )
+}
+
+function ownedPicks(
+  format: DraftFormat,
+  clubIds: readonly ClubId[],
+  years: readonly number[],
+  owners: Readonly<Record<string, ClubId>>,
+  clubId: ClubId,
+): PickRef[] {
+  return tradablePicks(format, clubIds, years, owners, () => 0)
+    .filter((pick) => pick.owner === clubId)
+    .map((pick) => pick.ref)
+}
+
+/**
+ * What a trade on the next day of a Season leaves a Club's cap charge over the
+ * regular Season at, and what it stands at before (#167), as
+ * `projectedCapCharges` reads it. Only for a trade whose sides hold what they
+ * give: `tradeViolations` names any that do not.
+ */
+export function tradePayroll(
+  state: SeasonState,
+  trade: Trade,
+  clubId: ClubId,
+): { before: number; after: number } {
+  const day = nextDay(state)
+  const after = tradedSeason(chargedThrough(state, day - 1), trade, day)
+  return {
+    before: projectedCapCharges(state)[clubId] ?? 0,
+    after: projectedCapCharges(after)[clubId] ?? 0,
+  }
+}
+
+/** A Club's payroll for the Season ahead after a trade between Seasons, and before it (#167). */
+export function offseasonTradePayroll(
+  off: Offseason,
+  trade: Trade,
+  clubId: ClubId,
+): { before: number; after: number } {
+  const ahead = (o: Offseason) =>
+    payrollAhead(
+      o.ended.capRules,
+      contractedOf(offseasonClub(o, clubId)),
+      deadCharge(o.deadMoney[clubId]),
+    )
+  return { before: ahead(off), after: ahead(tradedOffseason(off, trade)) }
+}
+
 /** Declares that a Club's Manager makes and answers its trades himself, or leaves them to the assistant. */
 export function setManagesTrades(
   state: SeasonState,
@@ -4630,9 +4825,22 @@ export function setManagesTrades(
   return { ...state, managedTrades: manages ? [...others, clubId] : others }
 }
 
-/** The trade market of a day of the regular Season, as the assistant reads it (ADR-033): for tests and tools. */
-export function tradeMarketOf(state: SeasonState, day: number = nextDay(state)): TradeMarket {
-  return new TradeMarket(seasonTradeContext(state, day))
+/**
+ * The trade market of a day of the regular Season (ADR-033), each Club valuing
+ * through its own view as the assistant does, or through the truth: for tests
+ * and tools.
+ */
+export function tradeMarketOf(
+  state: SeasonState,
+  day: number = nextDay(state),
+  lens: TradeLens = 'own',
+): TradeMarket {
+  return new TradeMarket(seasonTradeContext(state, day, lens))
+}
+
+/** The trade market of a window between Seasons, as `tradeMarketOf` reads a day: for tests and tools. */
+export function offseasonTradeMarketOf(off: Offseason, lens: TradeLens = 'own'): TradeMarket {
+  return new TradeMarket(offseasonTradeContext(off, lens))
 }
 
 /** Whether a Lineup dresses any Player twice. */

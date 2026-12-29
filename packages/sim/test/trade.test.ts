@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { pickKey, type Trade } from '../src/domain/trade.js'
-import { positionGroup } from '../src/domain/player.js'
+import { isGoalie, positionGroup } from '../src/domain/player.js'
+import { validateLineup } from '../src/engine/lineup.js'
+import { farmOf } from '../src/domain/club.js'
 import { contractedOf, withActive } from '../src/farm/index.js'
 import { deadCharge } from '../src/generate/contracts.js'
 import {
@@ -12,14 +14,22 @@ import {
   endSeason,
   isRegularSeasonOver,
   isSeasonOver,
+  offseasonTradablePicksOf,
+  offseasonTradePayroll,
   proposeOffseasonTrade,
   proposeTrade,
+  proposedMoves,
   retainable,
   runDraft,
+  runReSigning,
   setManagesTrades,
+  setOffseasonManagesTrades,
+  setRosterMoves,
   startSeason,
+  tradablePicksOf,
   tradeMarketOf,
   tradeNotices,
+  tradePayroll,
   tradeViolations,
   type SeasonState,
 } from '../src/season/index.js'
@@ -237,6 +247,55 @@ describe('a trade during a Season', () => {
     expect(new Set(dressedBy(next, x.id)).size).toBe(12)
   })
 
+  it('calls up a Goalie when a trade leaves a Club with one, and plays on (#167)', () => {
+    // The assistant trades no Goalie during a Season; a Manager may. A Club with
+    // room under the cap gives its backup for a Skater.
+    const byRoom = [...mid.clubs].sort((p, q) => countedPayroll(mid, p) - countedPayroll(mid, q))
+    const [x, y] = [byRoom[0]!, byRoom[1]!]
+    const backup = mid.lineups[x.id]!.backup
+    const skater = [...y.skaters]
+      .filter((p) => (p.contract?.years ?? 0) >= 1)
+      .sort((p, q) => p.contract!.capHit - q.contract!.capHit)[0]!
+    expect(farmOf(x).some(isGoalie)).toBe(true)
+    const trade: Trade = {
+      sides: [side(x.id, { players: [backup] }), side(y.id, { players: [skater.id] })],
+    }
+    const managed = setManagesTrades(setManagesTrades(mid, x.id, true), y.id, true)
+    const { state, made, violations } = proposeTrade(managed, trade, true)
+    expect(violations).toEqual([])
+    expect(made).toBe(true)
+    const after = state.clubs.find((c) => c.id === x.id)!
+    expect(after.goalies).toHaveLength(2)
+    expect(after.goalies.map((g) => g.id)).not.toContain(backup)
+    expect(validateLineup(state.lineups[x.id]!, after)).toEqual([])
+    // The days after play, with the Goalie he became in the Lineup.
+    let next = state
+    for (let i = 0; i < 3; i++) next = advanceDay(next).state
+    expect(next.lineups[x.id]!.backup).not.toBe(backup)
+  })
+
+  it('names the picks a Club may trade, and what a trade leaves its cap charge at (#167)', () => {
+    const [x, y] = clubs()
+    const picks = tradablePicksOf(mid, x.id)
+    const rounds = mid.draftFormat.rounds
+    const owned = [1, 2, 3].flatMap((ahead) =>
+      Array.from({ length: rounds }, (_, r) =>
+        mid.clubs.filter((c) => {
+          const ref = { year: mid.year + ahead, round: r + 1, clubId: c.id }
+          return (mid.pickOwners[pickKey(ref)] ?? c.id) === x.id
+        }),
+      ).flat(),
+    )
+    expect(picks).toHaveLength(owned.length)
+    expect(picks.every((p) => p.year > mid.year && p.year <= mid.year + 3)).toBe(true)
+    const player = someone(1)
+    const trade: Trade = { sides: [side(x.id), side(y.id, { players: [player.id] })] }
+    const mine = tradePayroll(mid, trade, x.id)
+    const theirs = tradePayroll(mid, trade, y.id)
+    expect(mine.after).toBeGreaterThan(mine.before)
+    expect(theirs.after).toBeLessThan(theirs.before)
+  })
+
   it('tells both Clubs who left and who joined', () => {
     const [x, y] = clubs()
     const trade: Trade = {
@@ -263,6 +322,54 @@ describe('a trade during a Season', () => {
 })
 
 describe('trades between Seasons', () => {
+  it("drops a Club's Roster moves that a trade leaves naming a Player gone (#167)", async () => {
+    let state = await startSeason(7, undefined, FORMAT)
+    while (!isSeasonOver(state)) state = advanceDay(state).state
+    const off = runReSigning(runDraft(endSeason(state)))
+    expect(off.phase).toBe('roster')
+    const [x, y] = [off.clubs[0]!, off.clubs[1]!]
+    // The Manager releases nobody the assistant would not, and keeps them declared.
+    const declared = setRosterMoves(off, x.id, proposedMoves(off, x.id))
+    const releases = new Set(proposedMoves(off, x.id).releases)
+    const player = [...x.skaters]
+      .filter(
+        (p) => (p.contract?.years ?? 0) >= 1 && !(p.id in off.expiring) && !releases.has(p.id),
+      )
+      .sort((p, q) => p.contract!.capHit - q.contract!.capHit)[0]!
+    const payroll = offseasonTradePayroll(
+      declared,
+      {
+        sides: [side(x.id, { players: [player.id] }), side(y.id)],
+      },
+      x.id,
+    )
+    expect(payroll.after).toBeLessThan(payroll.before)
+    const managed = setOffseasonManagesTrades(declared, y.id, true)
+    expect(managed.ended.managedTrades).toContain(y.id)
+    // Moves naming a Player the Club no longer holds give way to the assistant's.
+    const releasing = setRosterMoves(off, x.id, {
+      ...proposedMoves(off, x.id),
+      releases: [...proposedMoves(off, x.id).releases, player.id],
+    })
+    const { off: traded, made } = proposeOffseasonTrade(
+      setOffseasonManagesTrades(releasing, y.id, true),
+      { sides: [side(x.id, { players: [player.id] }), side(y.id)] },
+      true,
+    )
+    expect(made).toBe(true)
+    expect(traded.moves[x.id]).toBeUndefined()
+  })
+
+  it('names the picks of the draft about to be held until its first pick (#167)', async () => {
+    let state = await startSeason(7, undefined, FORMAT)
+    while (!isSeasonOver(state)) state = advanceDay(state).state
+    const off = endSeason(state)
+    const id = off.clubs[0]!.id
+    const years = (o: typeof off) => new Set(offseasonTradablePicksOf(o, id).map((p) => p.year))
+    expect(years(off)).toEqual(new Set([off.year, off.year + 1, off.year + 2]))
+    expect(years(runDraft(off))).toEqual(new Set([off.year + 1, off.year + 2, off.year + 3]))
+  })
+
   it('lets the owner of a traded pick use it in the draft', async () => {
     let state = await startSeason(7, undefined, FORMAT)
     while (!isSeasonOver(state)) state = advanceDay(state).state
