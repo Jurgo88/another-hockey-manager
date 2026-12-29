@@ -12,6 +12,7 @@ defineProps<{
     round?: number | null
     pick?: number | null
     years?: number | null
+    club?: string | null
   }[]
 }>()
 const { t } = useI18n()
@@ -24,6 +25,7 @@ function noticeText(notice: {
   round?: number | null
   pick?: number | null
   years?: number | null
+  club?: string | null
 }) {
   if (notice.kind === 'injury' && notice.days !== null)
     return t('notices.injuryDays', { days: notice.days })
@@ -33,6 +35,7 @@ function noticeText(notice: {
     round: notice.round ?? 0,
     pick: notice.pick ?? 0,
     years: notice.years ?? 0,
+    club: notice.club ?? '',
   })
 }
 </script>

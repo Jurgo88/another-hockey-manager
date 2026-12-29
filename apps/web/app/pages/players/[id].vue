@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const { money } = useMoney()
 const route = useRoute()
 const headers = useRequestHeaders(['cookie'])
 
@@ -36,6 +37,19 @@ const save = (c: Counts | null) =>
       <div v-if="player">{{ t('roster.age') }} {{ player.age }}, {{ player.place ?? '-' }}</div>
     </header>
     <p v-if="player?.out" class="tag-out">{{ t('roster.out', { days: player.out }) }}</p>
+    <p v-if="career?.contract">
+      {{
+        career.contract.years > 0
+          ? t('contract.current', {
+              capHit: money(career.contract.capHit, career.currency),
+              years: career.contract.years,
+            })
+          : t('contract.currentExpired')
+      }}
+      ·
+      <span v-if="career.contract.kind === 'entry-level'">{{ t('contract.kind.entry-level') }} · </span>
+      {{ t(`contract.onExpiry.${career.contract.onExpiry}`) }}
+    </p>
     <section v-if="player" class="sheet">
       <h2>{{ t('roster.attributes') }}</h2>
       <div class="attrs">
@@ -57,6 +71,7 @@ const save = (c: Counts | null) =>
             <th>{{ t('history.season') }}</th>
             <th>{{ t('leaders.club') }}</th>
             <th>{{ t('roster.age') }}</th>
+            <th>{{ t('career.contract') }}</th>
             <th>{{ t('standings.played') }}</th>
             <template v-if="career.goalie">
               <th>{{ t('leaders.savePercentage') }}</th>
@@ -80,6 +95,7 @@ const save = (c: Counts | null) =>
             </td>
             <td>{{ line.club }}</td>
             <td>{{ line.age ?? '' }}</td>
+            <td>{{ line.contract ? money(line.contract.capHit, career.currency) : t('contract.none') }}</td>
             <td>{{ line.regular?.gamesPlayed ?? 0 }}</td>
             <template v-if="career.goalie">
               <td>{{ save(line.regular) }}</td>
@@ -99,6 +115,7 @@ const save = (c: Counts | null) =>
             <td>{{ career.current.year }} {{ t('career.underWay') }}</td>
             <td>{{ career.current.club }}</td>
             <td />
+            <td />
             <td>{{ career.current.regular?.gamesPlayed ?? 0 }}</td>
             <template v-if="career.goalie">
               <td>{{ save(career.current.regular) }}</td>
@@ -116,6 +133,7 @@ const save = (c: Counts | null) =>
           </tr>
           <tr v-if="career.lines.length > 1" class="strong">
             <td>{{ t('career.total') }}</td>
+            <td />
             <td />
             <td />
             <td>{{ career.totals.regular?.gamesPlayed ?? 0 }}</td>

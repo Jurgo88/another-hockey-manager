@@ -12,6 +12,8 @@ export default defineEventHandler(async (event) => {
   return {
     year: off.year,
     made: off.phase !== 'draft',
+    // Which window follows the draft now: re-signing, then the Roster (#165).
+    step: off.phase,
     clock: clock && { ...clock, club: code(clock.clubId), mine: clock.clubId === clubId },
     myPicks: myPicks(off, clubId),
     picks: off.picks.map((pick) => ({

@@ -34,7 +34,7 @@
     "playoffs_missed": "Do playoff sa nedostal.",
     "playoffsLost": "Vypadol v {round}. kole playoff.",
     "playoffs_champion": "Získal titul.",
-    "assistantDecides": "Vydraftuj si prospektov a urči povolania a uvoľnenia, alebo to nechaj na asistenta.",
+    "assistantDecides": "Vydraftuj si prospektov, predĺž zmluvy alebo pusti hráčov, ktorým skončili, a urči povolania a uvoľnenia, alebo to nechaj na asistenta.",
     "startNext": "Začať sezónu {year}",
     "signOut": "Odhlásiť sa",
     "nextTitle": "Ďalej nasleduje",
@@ -51,7 +51,8 @@
     "keepFollowing": "Späť na môj zápas",
     "toDraft": "Na draft",
     "draftResults": "Výsledky draftu",
-    "toMoves": "Presuny súpisky"
+    "toMoves": "Presuny súpisky",
+    "toReSign": "Predĺžiť zmluvy"
   },
   "errors": {
     "signedOut": "Prihlás sa, prosím.",
@@ -81,7 +82,9 @@
     "draftFirst": "Najprv urob draft.",
     "invalidMoves": "Tieto presuny porušujú pravidlá.",
     "noHistory": "Táto sezóna sa v tejto kariére neodohrala.",
-    "noPlayer": "Taký hráč v tejto kariére nie je."
+    "noPlayer": "Taký hráč v tejto kariére nie je.",
+    "reSigningClosed": "Okno na predlžovanie zmlúv sa už zavrelo.",
+    "invalidReSignings": "Tieto predĺženia porušujú pravidlá."
   },
   "nav": {
     "label": "Hlavné menu",
@@ -94,7 +97,8 @@
     "lineup": "Zostava",
     "tactics": "Taktika",
     "notices": "Správy",
-    "history": "História"
+    "history": "História",
+    "payroll": "Mzdy"
   },
   "decided": {
     "regulation": "Základná hracia doba",
@@ -189,7 +193,8 @@
     "outOfPosition": "mimo postu",
     "assistant": "Nech zostaví asistent",
     "assistantHelp": "Asistent trénera vyberie najlepšiu zostavu zo zdravých hráčov. Tvoje Tactics zostanú a platí to až po uložení.",
-    "fatigueHelp": "Energia, 100 je úplne oddýchnutý hráč. Počas hry klesá a unavení hráči najprv strácajú útok. Cez prestávky sa trochu doplní."
+    "fatigueHelp": "Energia, 100 je úplne oddýchnutý hráč. Počas hry klesá a unavení hráči najprv strácajú útok. Cez prestávky sa trochu doplní.",
+    "playoffCap": "Strop v playoff: obliekaná zostava s mŕtvymi peniazmi stojí {charge} z {cap} ({share} %)."
   },
   "tactics": {
     "style": "Štýl hry",
@@ -317,7 +322,9 @@
     "signed": "podpísal nováčikovskú zmluvu a hrá na hosťovaní.",
     "joined": "prišiel do klubu.",
     "reSigned": "podpísal novú zmluvu za svoju požiadavku, počet sezón: {years}.",
-    "letGo": "nedostal ponuku novej zmluvy a odišiel z ligy."
+    "letGo": "nedostal ponuku novej zmluvy a stal sa voľným hráčom.",
+    "testsMarket": "dostal ponuku novej zmluvy, ale najprv skúsi trh; ponuka platí v jeho prvom kole.",
+    "signedElsewhere": "podpísal ako voľný hráč s klubom {club}."
   },
   "draft": {
     "title": "Draft pred sezónou {year}",
@@ -341,7 +348,8 @@
       "forward": "Útočníci ({count})",
       "defence": "Obrancovia ({count})",
       "goalie": "Brankári ({count})"
-    }
+    },
+    "toReSign": "Ďalej na predlžovanie zmlúv"
   },
   "moves": {
     "title": "Presuny súpisky pred sezónou {year}",
@@ -366,13 +374,18 @@
       "alreadySigned": "{name} už podpísal.",
       "tooManyContracts": "Klub by mal zmlúv: {count}, viac než povolených {max}.",
       "cannotDress": "S týmito presunmi by klub nezložil zostavu.",
-      "overCap": "S týmito presunmi by klub platil {payroll} % platového stropu, nad strop."
+      "overCap": "S týmito presunmi by klub platil {payroll} % platového stropu, nad strop.",
+      "overBudget": "S týmito presunmi by klub platil {payroll} % platového stropu, nad svoj rozpočet {budget} %."
     },
     "group": {
       "forward": "útočníci",
       "defence": "obrancovia",
       "goalie": "brankári"
-    }
+    },
+    "buyout": "Odkúpenie",
+    "buyoutOf": "{capHit} × {years}",
+    "payroll": "Mzdy na sezónu: {before}, s týmito presunmi {after}, rozpočet {budget}.",
+    "buyoutHelp": "Uvoľnenie je odkúpenie: zvyšok zmluvy ostane ako mŕtve peniaze, rozložené na dvojnásobok zostávajúcich sezón."
   },
   "history": {
     "title": "História klubu",
@@ -392,6 +405,94 @@
     "playoffSave": "Úspešnosť v playoff",
     "playoffPoints": "B v playoff",
     "underWay": "(prebieha)",
-    "total": "Spolu"
+    "total": "Spolu",
+    "contract": "Zmluva"
+  },
+  "contract": {
+    "capHit": "Zmluva",
+    "years": "Roky",
+    "status": "Stav",
+    "none": "—",
+    "kind": {
+      "entry-level": "ELC",
+      "standard": ""
+    },
+    "onExpiry": {
+      "restricted": "RFA",
+      "unrestricted": "UFA"
+    },
+    "expired": "skončila",
+    "retained": "zadržané",
+    "help": "ELC: nováčikovská zmluva. RFA a UFA: čím bude hráč, keď mu zmluva skončí, obmedzený alebo neobmedzený voľný hráč.",
+    "current": "Zmluva: {capHit} za sezónu, zostáva sezón: {years}",
+    "currentExpired": "Zmluva: skončila, čaká na okno predlžovania",
+    "free": "Bez zmluvy."
+  },
+  "payroll": {
+    "title": "Mzdy",
+    "seasonTitle": "Sezóna {year}",
+    "aheadTitle": "Sezóna {year}, nadchádzajúca",
+    "cap": "Strop",
+    "floor": "Podlaha",
+    "budget": "Rozpočet",
+    "minimum": "Ligové minimum",
+    "today": "Započítané dnes",
+    "charged": "Doteraz započítané",
+    "projected": "Základná časť, odhad",
+    "averaged": "Priemerné mzdy klubu, odhad",
+    "playoffCap": "Zostava v playoff s mŕtvymi peniazmi",
+    "ahead": "Mzdy na nadchádzajúcu sezónu",
+    "room": "Rezerva v rozpočte",
+    "todayHelp": "Strop sa počas základnej časti započítava deň po dni: čo sa ráta dnes, okrem hráčov na dlhodobom zranení a pochovanej časti zmlúv na farme.",
+    "averagedHelp": "Podlaha sa porovnáva s priemernými mzdami klubu za základnú časť.",
+    "aheadHelp": "Medzi sezónami: každá zmluva, ktorá pokračuje, mŕtve peniaze a každé voľné miesto na aktívnej súpiske za minimum. Klubu pod podlahou sa so štartom sezóny najnižšie zmluvy zdvihnú na ňu.",
+    "playoffHelp": "V playoff sa zostava aj s mŕtvymi peniazmi musí zmestiť pod celý strop.",
+    "contracts": "Zmluvy",
+    "where": "Kde",
+    "whereKind": {
+      "active": "Súpiska",
+      "farm": "Farma",
+      "waivers": "Waivery"
+    },
+    "longTerm": "LTIR",
+    "dead": "Mŕtve peniaze",
+    "deadNone": "Žiadne mŕtve peniaze.",
+    "deadYears": "Zostáva sezón",
+    "commitments": "Záväzky po sezónach",
+    "season": "Sezóna",
+    "total": "Spolu",
+    "share": "% stropu",
+    "expiring": "Zmlúv, ktoré skončili: {count}. Nerátajú sa, kým hráč znova nepodpíše."
+  },
+  "resign": {
+    "title": "Predlžovanie zmlúv pred sezónou {year}",
+    "help": "Každý hráč, ktorému skončila zmluva, žiada cenu podľa roly v minulej sezóne; dĺžka, ktorú zvolíš, ju mení, lebo určuje, či bude pri konci zmluvy obmedzený. Ponechaj ho za jeho požiadavku, alebo ho pusti na trh.",
+    "restrictedHelp": "Obmedzený voľný hráč (RFA) ostane, keď mu zmluvu predĺžiš: to je jeho kvalifikačná ponuka.",
+    "unrestrictedHelp": "Neobmedzený voľný hráč (UFA) môže aj tak skúsiť trh, asi {rate} zo 100: tvoja ponuka potom platí v jeho prvom kole.",
+    "useAssistant": "Použiť asistentove",
+    "save": "Uložiť moje predĺženia",
+    "close": "Predĺžiť a pokračovať",
+    "ownHelp": "Toto sú tvoje vlastné predĺženia. Asistentove sú na jedno kliknutie.",
+    "assistantHelp": "Toto sú asistentove predĺženia. Zmeň ich a ulož, aby boli tvoje.",
+    "saved": "Uložené. Urobia sa, keď pokračuješ.",
+    "keep": "Ponechať",
+    "term": "Dĺžka",
+    "ask": "Požiadavka",
+    "expired": "Skončená",
+    "role": "Rola",
+    "last": "Minulá sezóna",
+    "roleOf": "{rank}. z {regulars}",
+    "none": "Žiadnemu hráčovi tvojho klubu neskončila zmluva.",
+    "payroll": "Mzdy na sezónu",
+    "after": "s týmito",
+    "perSeason": "sezón: {years}",
+    "drawn": "jeho voľba",
+    "violation": {
+      "notExpiring": "{name} nemá skončenú zmluvu.",
+      "reSignedTwice": "{name} má zmluvu predĺženú dvakrát.",
+      "termOutOfRange": "{name} môže podpísať na 1 až {max} sezón, nie {years}.",
+      "overCap": "S týmito predĺženiami by klub platil {payroll} % platového stropu, nad strop.",
+      "overBudget": "S týmito predĺženiami by klub platil {payroll} % platového stropu, nad svoj rozpočet {budget} %."
+    }
   }
 }

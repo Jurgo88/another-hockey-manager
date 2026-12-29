@@ -20,8 +20,10 @@ export default defineEventHandler(async (event) => {
   const notices = [
     // A draft the Manager never opened is made now, and told now.
     ...(off.phase === 'draft' ? draftNoticesOf(runDraft(off), season.clubId) : []),
-    // So are re-signings nobody made.
-    ...(off.phase !== 'roster' ? reSigningNoticesOf(runReSigning(off), season.clubId) : []),
+    // So are re-signings the Manager left open, his declared ones or the assistant's.
+    ...(off.phase === 'draft' || off.phase === 'resign'
+      ? reSigningNoticesOf(runReSigning(off), season.clubId)
+      : []),
     ...startNoticesOf(off, state, season.clubId),
   ]
   await saveNext(season, state, notices)
