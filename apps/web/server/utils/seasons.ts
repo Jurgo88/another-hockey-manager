@@ -27,6 +27,8 @@ import {
   plainMatchStats,
   playsNext,
   recordOf,
+  setManagesTrades,
+  setOffseasonManagesTrades,
 } from '@ahm/sim'
 
 const RESULTS_PER_INSERT = 200
@@ -40,6 +42,8 @@ interface StoredBase {
   version: number
   /** Which Rosters the career began on (ADR-029 amendment). */
   rosterSource: RosterSource
+  /** Whether the Manager makes his Club's trades himself (ADR-033 amendment, #167). */
+  managesTrades: boolean
 }
 
 /** The current Season while it is played. */
@@ -70,7 +74,7 @@ interface SeasonRow {
   phase: 'season' | 'offseason'
   state: StoredState | UncontractedOffseason
   live: SeasonState['live']
-  careers: { roster_source: RosterSource }
+  careers: { roster_source: RosterSource; manages_trades: boolean }
 }
 
 /** The current Season of a Manager's career: its row with the highest `year` (ADR-029). */
@@ -78,7 +82,7 @@ export async function loadSeason(managerId: string): Promise<CurrentSeason | nul
   const { data, error } = await dataClient()
     .from('seasons')
     .select(
-      'id, career_id, club_id, version, phase, state, live, careers!inner(manager_id, roster_source)',
+      'id, career_id, club_id, version, phase, state, live, careers!inner(manager_id, roster_source, manages_trades)',
     )
     .eq('careers.manager_id', managerId)
     .order('year', { ascending: false })
@@ -93,20 +97,41 @@ export async function loadSeason(managerId: string): Promise<CurrentSeason | nul
     clubId: data.club_id,
     version: data.version,
     rosterSource: data.careers.roster_source,
+    managesTrades: data.careers.manages_trades,
   }
+  // The career's setting decides whether the assistant trades for its Club, in a
+  // career stored before #167 too (ADR-033 amendment).
+  const manages = base.managesTrades
   if (data.phase === 'offseason') {
     return {
       ...base,
       phase: 'offseason',
-      state: contractedOffseason(data.state as UncontractedOffseason),
+      state: setOffseasonManagesTrades(
+        contractedOffseason(data.state as UncontractedOffseason),
+        base.clubId,
+        manages,
+      ),
     }
   }
   const state = data.state as StoredState
   return {
     ...base,
     phase: 'season',
-    state: contractedSeason({ ...state, year: state.year ?? 1, live: data.live }),
+    state: setManagesTrades(
+      contractedSeason({ ...state, year: state.year ?? 1, live: data.live }),
+      base.clubId,
+      manages,
+    ),
   }
+}
+
+/** Hands the Club's trades to its Manager or back to the assistant (#167); the state follows on the next read. */
+export async function saveManagesTrades(careerId: string, manages: boolean): Promise<void> {
+  const { error } = await dataClient()
+    .from('careers')
+    .update({ manages_trades: manages })
+    .eq('id', careerId)
+  if (error) throw createError({ statusCode: 500, message: error.message })
 }
 
 async function requireCurrent(managerId: string): Promise<CurrentSeason> {
@@ -307,7 +332,9 @@ export async function loadRecord(careerId: string, year: number): Promise<Season
   for (let from = 0; ; from += PLAYERS_PER_WRITE) {
     const page = await client
       .from('player_seasons')
-      .select('player_id, goalie, roster_order, club_id, age, position, level, regular, playoffs, contract')
+      .select(
+        'player_id, goalie, roster_order, club_id, age, position, level, regular, playoffs, contract',
+      )
       .eq('career_id', careerId)
       .eq('year', year)
       .order('player_id')
