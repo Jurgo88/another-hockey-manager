@@ -99,3 +99,13 @@ alone. A Player's career joins each Season's own part with his
 `goalieCareer`, which gives the lines the full records would give, and a test
 holds that it does. A past Season's leaders read its whole record. Any Player
 the career has known has a career page, gone or not, named from `players`.
+
+## Amendment, 2026-12-29: a record holds each Player's contract (#165)
+
+A Roster entry of a record carries the Player's contract as the Season ended,
+before it lost a Season: cap hit, Seasons left, kind and status on expiry
+(ADR-030). It is state, as age and level are, not a count, so D-03 is not
+touched. A record kept before has none, and a Player without a contract has
+none. The long-run suites keep reading `SimulatedRun.contracts`, which also
+holds the contracts each Season opened with. Where the application stores it
+is ADR-029.

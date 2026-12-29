@@ -364,3 +364,40 @@ correlation of the table, 0.658, and the top 8 staying top 8, 0.597.
 Player kept is one who no longer changes Club through the market; in the NHL he
 changes Club by trade. It is reported with the other movement rows, which need
 trades paid with Players (ADR-033).
+
+## Amendment, 2026-12-29: the re-signing window in the application (#165)
+
+Item 10 gives a Manager the re-signing window the web left to the assistant
+since #127. The author chose on 2026-12-29:
+
+- **The draft no longer closes it.** The draft room and leaving the draft to
+  the assistant end with the phase `resign`. The Manager declares whom he keeps
+  and for how long (`setReSignings`, refused with the rules named), and closes
+  the window himself (`runReSigning`), which opens the Roster window. Declaring
+  and closing are separate calls, as ADR-028 leaves closing to the caller, so
+  that several Managers can declare before one window closes (Phase 4).
+  Starting the next Season still closes a window left open, the Manager's
+  declaration standing or the assistant's in its place.
+- **What he decides.** Each Player whose contract ran out is kept at his ask
+  for a term of 1 to the longest with his own Club, or let go. The term moves
+  the price, since it decides whether the Player is restricted when it runs
+  out. A restricted Player's re-signing is his qualifying offer. He is told an
+  unrestricted Player may still test the market, with his offer standing in its
+  first round. A price is never negotiated: an offer above the ask matters only
+  against other Clubs, in the market of item 11.
+- **What he sees.** For each Player, his place by role in the Season just
+  played, his expired contract and the ask at every term; and the payroll the
+  choice leaves for the Season ahead against the cap and the Club's budget
+  (ADR-031, ADR-034), as the window counts it. The Roster window shows each
+  release's buyout, and a payroll page the cap, the floor, the budget, the cap
+  charged so far and projected over the regular Season, the Averaged Club
+  Salary, dead money and what the Club has signed for each Season ahead. In the
+  playoffs the Lineup shows what its dressed Players and dead money cost
+  against the cap. Players are shown as the Roster shows them until the Club's
+  own view of item 12.
+- **What the assistant still does for him:** offers in the market, trades, the
+  farm and waivers (item 11), the fill and the floor.
+- **Notices.** A Player let go becomes a free agent, not a departure, and the
+  notice says so. As the next Season starts the Club is told which of the
+  Players it let go or released signed with another Club (`signedElsewhere`)
+  or left the league unsigned.
