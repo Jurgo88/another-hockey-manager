@@ -399,6 +399,15 @@ for the Seasons ahead, and the Lineup shows the playoff cap. A record keeps each
 Player's contract, stored in `player_seasons` (ADR-025 and ADR-029 amendments).
 The market, trades, the farm and waivers stay with the assistant until item 11.
 
+Item 11 is split in three: 11a trades, 11b the market, 11c the farm and
+waivers. 11a is done in #167. A Manager makes his Club's trades on a trade page,
+any day before the deadline and in the draft, re-signing and Roster windows,
+and a setting hands them back to the assistant (ADR-029 amendment). Of another
+Club's Players he sees public facts only. The other Club's assistant answers at
+once, by the rules of its own trades, so trades gather before the deadline; the
+R-09 probe behind that choice is in the ADR-033 amendment. Offers from the
+assistants to a Manager are left to Phase 4.
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

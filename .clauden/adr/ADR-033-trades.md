@@ -216,3 +216,77 @@ add moves broke an asserted row:
 Most trades pay for a Player with a pick, so a trade moves one regular. Doubling
 the movers is a question of what a trade is paid with, outside the calibration
 of item 9.
+
+## Amendment, 2026-12-30: trades in the application (#167)
+
+Item 11a gives a Manager the trades the web left to the assistant. The author
+chose on 2026-12-29 and 2026-12-30:
+
+- **The Manager makes his Club's trades.** A career's Club is always in
+  `managedTrades`, so the assistant never trades it. `careers.manages_trades`,
+  true by default, is applied to the state on every load; a settings page hands
+  the trades back to the assistant (ADR-029 amendment).
+- **What he sees of another Club.** Public facts only, until a Club's own view
+  of item 12: age, position, statistics this Season and the last, his role in
+  his Club ranked by ice time, his contract and what of it may be kept. Never an
+  attribute, a level or a potential: the role is read from ice time, not from
+  `roles()`, which reads levels. His own Players show as his Roster shows them.
+- **When.** Any day of the regular Season before the deadline, made before the
+  next day, and in the draft, re-signing and Roster windows between Seasons. The
+  window after the market comes with 11b. A Manager may check a trade before
+  proposing it: the rules it breaks, by name, and the payroll it leaves.
+- **The answer.** The other Club's assistant answers at once. A refusal says
+  only that it declined, and there is no limit on attempts.
+- **Offers to the Manager** from the assistants are left to Phase 4.
+
+### The assistant answers by the rules of its own trades (R-09)
+
+The assistant accepted any trade proposed to it that gained it `margin`, while
+its own search trades only as a seller or a buyer, with patience and its share.
+A scratch probe of R-09 played a greedy Manager for one Club: every week until
+the deadline, and in every window between Seasons, it listed every trade the
+assistant would accept and made the best by its own Club's view, up to four. It
+is compared with the same Club left to the assistant, over four seeds, from
+fourth, sixteenth and twenty-eighth place in the first Season. Points over the
+assistant in the second Season:
+
+| Answer | 4th | 16th | 28th | Mean | Trades a year |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `margin`, as built | +29 | +65 | +61 | +51 | 68 |
+| `margin` 0.02 for every Club | +21 | +37 | +62 | +40 | 67 |
+| 0.05 to answer only | +1 | +38 | +25 | +21 | 48 |
+| One trade a week, a seller's patience and share, 0.02 | +2 | +27 | +10 | +13 | 20 |
+| Eight a year, a seller's patience and share, 0.02 | +11 | +22 | +6 | +13 | 8 |
+| **The rules of its own search, 0.02** | **+1** | **+23** | **+18** | **+14** | **27** |
+
+As built, a Manager who knew every Player's true value gained 17 to 69 points. With the rules of its own search the Club answering gains a median 0.02
+of the cap by a trade, where as built it lost 0.018; with a limit of eight a year
+and no roles it lost 0.08, since the Manager kept only the most lopsided trades.
+
+The author chose the rules of its own search, without a limit, on 2026-12-30,
+for realism: trades gather before the deadline as they do between assistants.
+During a Season the assistant accepts only a trade moving Players one way, for a
+payment. It gives a Player only as a seller (out of the race), only the Players
+it offers (`offeredYears`, no Goalie), and asks what a seller asks (`patience`)
+and its `share`; it takes Players only as a buyer (in the race). Between Seasons
+any Club trades anyone. It always gains `TRADE.answer`, 0.02. No Club sells on a
+Season's first days, so the probe's greedy Manager made no trade in the first
+seven weeks, and its median trade fell 36 days before the deadline. The page
+shows each Club's stance, read from the table, and which Players a seller
+offers. The rules are the same code as the assistant's own search, and only a
+proposal reads them, so runs with assistants only are unchanged.
+
+### What the simulation gained
+
+- `tradablePicksOf`, `tradePayroll`, `tradeMarketOf` and their counterparts
+  between Seasons, and `setOffseasonManagesTrades`.
+- A trade during a Season that leaves a Club with one active Goalie calls up its
+  farm's best, within the trade: the engine refused a Lineup without two.
+- In the re-signing and Roster windows a trade may leave a Club short of a
+  Lineup if it leaves it no shorter: Clubs are short there before the market.
+  Elsewhere the rule stands, and relaxing it everywhere changed runs.
+- A trade between Seasons drops a side's declaration in an open window that no
+  longer fits, as a re-signing or a release of a Player it no longer holds; the
+  assistant's stands in its place, and the Manager is told.
+- The trade context says whether it is read between Seasons: a Season's first
+  day has the whole of it ahead, as between Seasons.
