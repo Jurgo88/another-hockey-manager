@@ -4132,6 +4132,7 @@ function seasonTradeContext(
     ...lensed(lens, (clubId, player) => scoutOf(state).seen(clubId, player)),
     chance: (clubId) => chances.get(clubId) ?? 0.5,
     now: Math.max(0, last - Math.max(day, first) + 1) / (last - first + 1),
+    between: false,
     year: state.year,
     toDeadline: Math.max(0, deadlineOf(state) - day) / (last - first + 1),
     picks: tradablePicks(
@@ -4168,6 +4169,7 @@ function offseasonTradeContext(off: Offseason, lens: TradeLens = 'own'): TradeCo
     ...lensed(lens, (clubId, player) => offseasonScoutOf(off).seen(clubId, player)),
     chance: () => 0.5,
     now: 1,
+    between: true,
     year: off.year,
     toDeadline: 0,
     picks: tradablePicks(
