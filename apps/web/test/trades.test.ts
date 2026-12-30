@@ -1,6 +1,6 @@
 import { advanceDay, startSeason, type SeasonState } from '@ahm/sim'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { publicAssets, rolesIn, seasonScene, tradeOf } from '../server/utils/trades'
+import { publicAssets, rolesIn, seasonScene, stanceOf, tradeOf } from '../server/utils/trades'
 import { SMALL_SEASON } from '../../../packages/sim/test/support/league'
 
 /** Trades as the application reads them (#167). */
@@ -60,6 +60,21 @@ describe('another Club as the Manager sees it in a trade (the author’s choice 
     for (const prospect of assets.prospects) {
       expect(prospect).not.toHaveProperty('level')
       expect(prospect).not.toHaveProperty('potential')
+    }
+  })
+
+  it('shows where a Club stands and the Players its assistant offers now (#167)', () => {
+    const scene = seasonScene(state)
+    const market = scene.market()
+    for (const club of state.clubs) {
+      const assets = publicAssets(scene, club, [], null)
+      const stance = stanceOf(market, club.id)
+      expect(assets.stance).toBe(stance)
+      expect(stance).toBe(market.sells(club.id) ? 'sells' : market.buys(club.id) ? 'buys' : 'waits')
+      for (const player of assets.players) {
+        // Only a seller offers anyone during a Season, and never a Goalie.
+        if (player.offered) expect(stance === 'sells' && !player.goalie).toBe(true)
+      }
     }
   })
 

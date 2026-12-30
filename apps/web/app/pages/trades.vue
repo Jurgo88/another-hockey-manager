@@ -2,7 +2,9 @@
 /**
  * Trades (ADR-033, FR-41, #167): choose a Club, tick what each side gives,
  * see the payroll it leaves and the rules it breaks, and propose. The other
- * Club's assistant answers at once. Another Club's Players show public facts only.
+ * Club's assistant answers at once, by the rules of its own trades: each Club
+ * shows whether it sells or buys, and which of its Players it offers. Another
+ * Club's Players show public facts only.
  */
 const { t } = useI18n()
 const { money, percent } = useMoney()
@@ -41,6 +43,7 @@ interface TradePlayer {
     retained: boolean
   } | null
   retainable: number
+  offered: boolean
 }
 interface TradeProspect {
   id: string
@@ -50,6 +53,7 @@ interface TradeProspect {
   drafted: { year: number; round: number; pick: number }
 }
 interface Assets {
+  stance: 'sells' | 'buys' | 'waits' | 'any'
   players: TradePlayer[]
   prospects: TradeProspect[]
   picks: Pick[]
@@ -217,6 +221,21 @@ const status = computed(() => {
   if (w.kind === 'season') return t('trades.openSeason', { days: w.daysLeft })
   return t('trades.openOffseason')
 })
+/** What the public rules of a Season's trades say of this one before it is proposed. */
+const hints = computed(() => {
+  if (page.value?.window.kind !== 'season' || !theirs.value || empty.value) return []
+  const gives = page.value.mine.players.some((p) => give.value.has(p.id))
+  const takes = theirs.value.players.some((p) => take.value.has(p.id))
+  const out: string[] = []
+  if (gives && takes) out.push(t('trades.hint.oneWay'))
+  if (!gives && !takes) out.push(t('trades.hint.noPlayer'))
+  if (gives && theirs.value.stance !== 'buys') {
+    out.push(t('trades.hint.notBuying', { club: theirs.value.name }))
+  }
+  return out
+})
+const stanceLabel = (stance: string) => (stance === 'any' ? '' : t(`trades.stance.${stance}`))
+
 const canPropose = computed(
   () =>
     !!page.value?.window.open &&
@@ -246,6 +265,7 @@ const line = (s: StatLine | null, goalie: boolean) =>
     <p class="strong">{{ status }}</p>
     <p v-if="page.followed" class="muted">{{ t('trades.followed') }}</p>
     <p class="muted">{{ t('trades.help') }}</p>
+    <p v-if="page.window.kind === 'season'" class="muted">{{ t('trades.rules') }}</p>
     <p class="muted">
       {{ t(page.managesTrades ? 'trades.yours' : 'trades.assistants') }}
       <NuxtLink to="/settings">{{ t('nav.settings') }}</NuxtLink>
@@ -269,7 +289,7 @@ const line = (s: StatLine | null, goalie: boolean) =>
         <select :value="partner" @change="choose(($event.target as HTMLSelectElement).value)">
           <option value="">—</option>
           <option v-for="club in page.clubs" :key="club.id" :value="club.id">
-            {{ club.name }}
+            {{ club.name }}{{ stanceLabel(club.stance) ? ` · ${stanceLabel(club.stance)}` : '' }}
           </option>
         </select>
       </label>
@@ -283,6 +303,9 @@ const line = (s: StatLine | null, goalie: boolean) =>
     <p v-if="failure" class="error" role="alert">{{ t(failure) }}</p>
     <ul v-if="problems.length" class="error" role="alert">
       <li v-for="problem in problems" :key="problem">{{ problem }}</li>
+    </ul>
+    <ul v-if="hints.length" class="strong">
+      <li v-for="hint in hints" :key="hint">{{ hint }}</li>
     </ul>
     <p>
       <button type="button" class="button button-go" :disabled="!canPropose" @click="propose">
@@ -300,7 +323,12 @@ const line = (s: StatLine | null, goalie: boolean) =>
         class="sheet"
       >
         <template v-if="assets">
-          <h2>{{ label }}</h2>
+          <h2>
+            {{ label }}
+            <span v-if="!mine && stanceLabel(assets.stance)" class="muted">
+              · {{ stanceLabel(assets.stance) }}</span
+            >
+          </h2>
           <table>
             <thead>
               <tr>
@@ -328,6 +356,7 @@ const line = (s: StatLine | null, goalie: boolean) =>
                   <input
                     type="checkbox"
                     :checked="chosen.has(player.id)"
+                    :disabled="!mine && !player.offered && !chosen.has(player.id)"
                     :aria-label="player.name"
                     @change="toggle(chosen, player.id)"
                   />
@@ -336,6 +365,9 @@ const line = (s: StatLine | null, goalie: boolean) =>
                   <NuxtLink :to="`/players/${player.id}`">{{ player.name }}</NuxtLink>
                   <span v-if="player.where === 'farm'" class="muted">
                     · {{ t('trades.farm') }}</span
+                  >
+                  <span v-if="!mine && !player.offered" class="muted">
+                    · {{ t('trades.notOffered') }}</span
                   >
                 </td>
                 <td>{{ player.position }}</td>

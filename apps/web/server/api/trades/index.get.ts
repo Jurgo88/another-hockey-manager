@@ -86,7 +86,7 @@ export default defineEventHandler(async (event) => {
     clubName: club.name,
     clubs: scene.clubs
       .filter((c) => c.id !== clubId)
-      .map((c) => ({ id: c.id, name: c.name }))
+      .map((c) => ({ id: c.id, name: c.name, stance: stanceOf(scene.market(), c.id) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     mine: {
       players: own.players.map((p) => ({ ...p, level: levels.get(p.id) ?? null })),

@@ -512,6 +512,7 @@
     },
     "followed": "Sleduješ zápas: výmenu ponúkni, keď skončí.",
     "help": "Zaškrtni, čo tvoj klub dáva a čo berie. Asistent druhého klubu odpovie hneď, podľa toho, čo vidí jeho skauting a čo klub potrebuje. Z hráčov iného klubu vidíš verejné údaje: vek, post, štatistiky, rolu podľa času na ľade a zmluvu.",
+    "rules": "Počas sezóny ide hráč len jedným smerom, za platbu: klub mimo boja o play-off predáva hráčov s najviac dvomi sezónami zmluvy, nikdy nie brankára, a pýta si tým viac, čím ďalej je uzávierka; klub v boji o play-off kupuje. Medzi sezónami vymieňa každý klub kohokoľvek.",
     "yours": "Výmeny svojho klubu robíš ty: asistent ním nikdy nevymieňa.",
     "assistants": "Výmeny tvojho klubu robí asistent. Vlastné môžeš ponúknuť aj tak.",
     "payrollSeason": "Zaťaženie stropu za základnú časť",
@@ -524,6 +525,18 @@
     "now": "Táto sezóna",
     "kept": "Zadržané",
     "farm": "farma",
+    "notOffered": "neponúka",
+    "stance": {
+      "sells": "predáva",
+      "buys": "kupuje",
+      "waits": "zatiaľ neobchoduje",
+      "any": ""
+    },
+    "hint": {
+      "oneWay": "Počas sezóny idú hráči len jedným smerom: túto výmenu klub odmietne.",
+      "noPlayer": "Počas sezóny sa vymieňa hráč: túto výmenu klub odmietne.",
+      "notBuying": "{club} teraz nekupuje: hráčov nezoberie."
+    },
     "prospects": "Prospekti",
     "noProspects": "Žiadni prospekti.",
     "drafted": "draft {year}, kolo {round}, {pick}. celkovo",

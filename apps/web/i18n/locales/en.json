@@ -512,6 +512,7 @@
     },
     "followed": "You are following a Fixture: propose once it is over.",
     "help": "Tick what your Club gives and what it takes. The other Club’s assistant answers at once, by what its scouting sees and what it needs. Of another Club’s Players you see what is public: age, position, statistics, role by ice time and contract.",
+    "rules": "During a Season a Player moves one way only, for a payment: a Club out of the playoff race sells Players with at most two Seasons left on their contracts, never a Goalie, and asks more the further the deadline is; a Club in the race buys. Between Seasons any Club trades any Player.",
     "yours": "You make your Club’s trades: the assistant never trades it.",
     "assistants": "The assistant makes your Club’s trades. You may still propose your own.",
     "payrollSeason": "Cap charge over the regular Season",
@@ -524,6 +525,18 @@
     "now": "This Season",
     "kept": "Kept",
     "farm": "farm",
+    "notOffered": "not offered",
+    "stance": {
+      "sells": "sells",
+      "buys": "buys",
+      "waits": "not trading yet",
+      "any": ""
+    },
+    "hint": {
+      "oneWay": "During a Season Players move one way only: this trade will be declined.",
+      "noPlayer": "During a Season a trade moves a Player: this one will be declined.",
+      "notBuying": "{club} is not buying now: it will not take Players."
+    },
     "prospects": "Prospects",
     "noProspects": "No prospects.",
     "drafted": "drafted {year}, round {round}, {pick}. overall",

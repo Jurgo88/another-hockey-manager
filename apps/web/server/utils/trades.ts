@@ -9,6 +9,7 @@ import type {
   SeasonState,
   SeasonTotals,
   Trade,
+  TradeMarket,
   TradeSide,
   TradeViolation,
 } from '@ahm/sim'
@@ -19,10 +20,12 @@ import {
   farmOf,
   isGoalie,
   naturalPosition,
+  offseasonTradeMarketOf,
   points,
   positionGroup,
   retainable,
   savePercentage,
+  tradeMarketOf,
 } from '@ahm/sim'
 import { contractView } from './contracts'
 
@@ -210,6 +213,18 @@ export function rolesIn(club: Club, totals: SeasonTotals | null): Map<PlayerId, 
   return roles
 }
 
+/**
+ * Where a Club stands in trades now, read from the table as everyone reads it
+ * (#167): during a Season it sells out of the race and buys in it, and its
+ * assistant answers by that; between Seasons any Club does both.
+ */
+export type Stance = 'sells' | 'buys' | 'waits' | 'any'
+
+export function stanceOf(market: TradeMarket, clubId: ClubId): Stance {
+  if (market.ctx.between) return 'any'
+  return market.sells(clubId) ? 'sells' : market.buys(clubId) ? 'buys' : 'waits'
+}
+
 /** What every Club's Player shows in a trade: public facts, his contract and what may be kept of it. */
 export function publicPlayer(
   player: Player,
@@ -281,6 +296,14 @@ export interface TradeScene {
   totals: SeasonTotals
   year: number
   window: TradeWindow
+  /** The assistants' market, made when first asked for. */
+  market: () => TradeMarket
+}
+
+/** A market made once, when first asked for: it reads every Club's view. */
+function once(make: () => TradeMarket): () => TradeMarket {
+  let made: TradeMarket | null = null
+  return () => (made ??= make())
 }
 
 export function seasonScene(state: SeasonState): TradeScene {
@@ -292,6 +315,7 @@ export function seasonScene(state: SeasonState): TradeScene {
     totals: state.totals.regular,
     year: state.year,
     window: seasonWindow(state),
+    market: once(() => tradeMarketOf(state)),
   }
 }
 
@@ -304,10 +328,14 @@ export function offseasonScene(off: Offseason): TradeScene {
     totals: off.ended.totals.regular,
     year: off.year,
     window: offseasonWindow(off),
+    market: once(() => offseasonTradeMarketOf(off)),
   }
 }
 
-/** A Club's Players, prospects and picks as another Club sees them in a trade: public facts only. */
+/**
+ * A Club's Players, prospects and picks as another Club sees them in a trade:
+ * public facts only, and which Players its assistant offers now (#167).
+ */
 export function publicAssets(
   scene: TradeScene,
   club: Club,
@@ -315,9 +343,12 @@ export function publicAssets(
   before: SeasonTotals | null,
 ) {
   const roles = rolesIn(club, scene.totals)
+  const market = scene.market()
+  const sells = market.sells(club.id)
   return {
-    players: tradablePlayers(club, scene.expiring).map(({ player, where }) =>
-      publicPlayer(
+    stance: stanceOf(market, club.id),
+    players: tradablePlayers(club, scene.expiring).map(({ player, where }) => ({
+      ...publicPlayer(
         player,
         where,
         roles.get(player.id) ?? null,
@@ -325,7 +356,8 @@ export function publicAssets(
         statLine(before, player),
         scene.rules,
       ),
-    ),
+      offered: sells && market.offers(player),
+    })),
     prospects: scene.prospects.filter((p) => p.player.clubId === club.id).map(publicProspect),
     picks: picks.map((pick) => pickView(pick, scene.clubs)),
   }
