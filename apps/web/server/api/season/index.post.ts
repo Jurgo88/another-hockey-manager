@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto'
-import { NHL_2026_27_CLUB_SEEDS, startSeason } from '@ahm/sim'
+import { NHL_2026_27_CLUB_SEEDS, setManagesTrades, startSeason } from '@ahm/sim'
 
 const MAX_SEED = 2 ** 31
 
@@ -16,7 +16,12 @@ export default defineEventHandler(async (event) => {
   const provider = source === 'file' ? fileRosterProvider() : undefined
   if (provider === null) throw createError({ statusCode: 400, message: 'errors.noRosterFile' })
 
-  const state = await startSeason(randomInt(MAX_SEED), provider)
+  // The Manager makes his own trades: the assistant never trades his Club (#167).
+  const state = setManagesTrades(
+    await startSeason(randomInt(MAX_SEED), provider),
+    clubId as string,
+    true,
+  )
   await startCareer(manager.id, clubId as string, state, source)
   return { ok: true }
 })

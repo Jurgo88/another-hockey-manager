@@ -84,7 +84,11 @@
     "noHistory": "Táto sezóna sa v tejto kariére neodohrala.",
     "noPlayer": "Taký hráč v tejto kariére nie je.",
     "reSigningClosed": "Okno na predlžovanie zmlúv sa už zavrelo.",
-    "invalidReSignings": "Tieto predĺženia porušujú pravidlá."
+    "invalidReSignings": "Tieto predĺženia porušujú pravidlá.",
+    "invalidTrade": "Táto výmena porušuje pravidlá.",
+    "tradesClosed": "Výmeny sú teraz zatvorené.",
+    "tradeFailed": "Výmenu sa nepodarilo ponúknuť. Obnov stránku a skús znova.",
+    "invalidSettings": "Tieto nastavenia nie sú platné."
   },
   "nav": {
     "label": "Hlavné menu",
@@ -98,7 +102,9 @@
     "tactics": "Taktika",
     "notices": "Správy",
     "history": "História",
-    "payroll": "Mzdy"
+    "payroll": "Mzdy",
+    "trades": "Výmeny",
+    "settings": "Nastavenia"
   },
   "decided": {
     "regulation": "Základná hracia doba",
@@ -494,5 +500,77 @@
       "overCap": "S týmito predĺženiami by klub platil {payroll} % platového stropu, nad strop.",
       "overBudget": "S týmito predĺženiami by klub platil {payroll} % platového stropu, nad svoj rozpočet {budget} %."
     }
+  },
+  "trades": {
+    "title": "Výmeny",
+    "openSeason": "Výmeny sú otvorené do uzávierky: zostáva {days} dní. Výmena sa uskutoční pred ďalším dňom.",
+    "openOffseason": "V tomto okne medzi sezónami sú výmeny otvorené.",
+    "closed": {
+      "deadline": "Uzávierka výmen prešla. Výmeny sa otvoria znova po sezóne.",
+      "playoffs": "Počas playoff sa nevymieňa.",
+      "market": "V tomto okne sa nevymieňa."
+    },
+    "followed": "Sleduješ zápas: výmenu ponúkni, keď skončí.",
+    "help": "Zaškrtni, čo tvoj klub dáva a čo berie. Asistent druhého klubu odpovie hneď, podľa toho, čo vidí jeho skauting a čo klub potrebuje. Z hráčov iného klubu vidíš verejné údaje: vek, post, štatistiky, rolu podľa času na ľade a zmluvu.",
+    "rules": "Počas sezóny ide hráč len jedným smerom, za platbu: klub mimo boja o play-off predáva hráčov s najviac dvomi sezónami zmluvy, nikdy nie brankára, a pýta si tým viac, čím ďalej je uzávierka; klub v boji o play-off kupuje. Medzi sezónami vymieňa každý klub kohokoľvek.",
+    "yours": "Výmeny svojho klubu robíš ty: asistent ním nikdy nevymieňa.",
+    "assistants": "Výmeny tvojho klubu robí asistent. Vlastné môžeš ponúknuť aj tak.",
+    "payrollSeason": "Zaťaženie stropu za základnú časť",
+    "payrollAhead": "Mzdy na budúcu sezónu",
+    "after": "po výmene",
+    "partner": "Vymieňať s",
+    "give": "{club} dáva",
+    "take": "{club} dáva",
+    "role": "Rola",
+    "now": "Táto sezóna",
+    "kept": "Zadržané",
+    "farm": "farma",
+    "notOffered": "neponúka",
+    "stance": {
+      "sells": "predáva",
+      "buys": "kupuje",
+      "waits": "zatiaľ neobchoduje",
+      "any": ""
+    },
+    "hint": {
+      "oneWay": "Počas sezóny idú hráči len jedným smerom: túto výmenu klub odmietne.",
+      "noPlayer": "Počas sezóny sa vymieňa hráč: túto výmenu klub odmietne.",
+      "notBuying": "{club} teraz nekupuje: hráčov nezoberie."
+    },
+    "prospects": "Prospekti",
+    "noProspects": "Žiadni prospekti.",
+    "drafted": "draft {year}, kolo {round}, {pick}. celkovo",
+    "picks": "Voľby v drafte",
+    "pick": "draft {year}, kolo {round} ({club})",
+    "propose": "Ponúknuť výmenu",
+    "made": "Hotovo: výmena sa uskutočnila.",
+    "madeSeason": "Hotovo: výmena sa uskutoční pred ďalším dňom. Zostava sa upraví sama a nováčikov zaradí asistent na súpisku alebo na farmu.",
+    "dropped": "Hotovo: výmena sa uskutočnila. Tvoja deklarácia v tomto okne už nesedela, preto platí asistentova; skontroluj ju znova.",
+    "declined": "Odmietnuté.",
+    "league": "Výmeny v lige",
+    "noneYet": "Zatiaľ žiadne výmeny.",
+    "move": "Deň {day}: {name}, {from} → {to}",
+    "violation": {
+      "closed": "Výmeny sú teraz zatvorené.",
+      "sameClub": "Klub nemôže vymieňať sám so sebou.",
+      "empty": "Výmena nič nepresúva.",
+      "notHeld": "{club} nemá hráča {name}, alebo mu zmluva nebeží za túto sezónu.",
+      "pickNotOwned": "{club} nevlastní voľbu {pick}.",
+      "pickOutOfRange": "Voľba {pick} nie je z najbližších troch draftov.",
+      "retainedTwice": "Zmluvu hráča {name} už raz čiastočne zadržali.",
+      "retainedTooMuch": "Z platu hráča {name} sa dá zadržať najviac {max} %, nie {share} %.",
+      "tooManyRetained": "{club} by zadržiaval časť viac ako {max} zmlúv.",
+      "overCap": "{club} by po nej prekročil strop.",
+      "overBudget": "{club} by po nej prekročil rozpočet {budget} %.",
+      "belowFloor": "{club} by po nej klesol pod podlahu.",
+      "tooManyContracts": "{club} by po nej mal {contracts} zmlúv, viac ako {max}.",
+      "cannotDress": "{club} by po nej nevedel postaviť zostavu."
+    }
+  },
+  "settings": {
+    "title": "Nastavenia",
+    "trades": "Výmeny svojho klubu robím sám",
+    "tradesHelp": "Zapnuté: asistent tvojím klubom nikdy nevymieňa a výmeny robíš na stránke Výmeny. Vypnuté: asistent vymieňa za tvoj klub tak ako za každý iný.",
+    "saved": "Uložené."
   }
 }

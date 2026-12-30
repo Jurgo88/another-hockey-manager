@@ -55,7 +55,12 @@ import { fairCapHit, regularsOf } from '../generate/contracts.js'
  * - `offeredYears`: during a Season a Club offers the Players with at most
  *   this many Seasons left on their contracts, and no Goalie: a Goalie traded
  *   during a Season splits his starts between two Clubs, which took the most-used
- *   Goalie's share below its band (#138). Between Seasons it offers anyone.
+ *   Goalie's share below its band (#138). Between Seasons it offers anyone;
+ * - `answer`: what a Club gains at least to accept a trade another Club's
+ *   Manager proposes to it (#167). That Manager can list every trade the
+ *   assistant would accept and make the best: at the margin, a Manager
+ *   trading for one Club gained about 50 points a Season over the assistant
+ *   (R-09).
  *
  * REFITTED in #158: `patience` 0.15 brings the moves in the 14 days before the
  * deadline from 33% to about 44% (measured 48.5%). What would add moves did not
@@ -81,6 +86,7 @@ export const TRADE = {
   patience: 0.15,
   share: 0.4,
   offeredYears: 2,
+  answer: 0.02,
 }
 
 /** How many of each group a Lineup dresses for its value now: the starting Goalie only. */
@@ -106,6 +112,8 @@ export interface TradeContext {
   chance: (clubId: ClubId) => number
   /** The share of a Season still ahead whose play a Player adds to: 1 between Seasons. */
   now: number
+  /** Whether trades are read between Seasons: on a Season's first day `now` is 1 as well. */
+  between: boolean
   /** The Season now, or the one about to start. */
   year: number
   /** The share of a regular Season still to go before the deadline: 0 between Seasons. */
@@ -354,9 +362,54 @@ export class TradeMarket {
     return value
   }
 
-  /** Whether the assistant accepts a trade for a Club: it gains at least the margin (ADR-033). */
+  /** Whether a Club sells now: out of the race during a Season, any Club between Seasons. */
+  sells(clubId: ClubId): boolean {
+    return this.ctx.between || this.ctx.chance(clubId) < TRADE.sell
+  }
+
+  /** Whether a Club buys now: in the race during a Season, any Club between Seasons. */
+  buys(clubId: ClubId): boolean {
+    return this.ctx.between || this.ctx.chance(clubId) > TRADE.buy
+  }
+
+  /**
+   * Whether a seller offers a Player now: any it may trade between Seasons;
+   * during one only with at most `offeredYears` left, and no Goalie.
+   */
+  offers(player: Player): boolean {
+    if (!this.ctx.tradable(player)) return false
+    if (this.ctx.between) return true
+    return (player.contract?.years ?? 0) <= TRADE.offeredYears && positionGroup(player) !== 'goalie'
+  }
+
+  /** What a seller asks to gain: more the further the deadline is. */
+  asked(): number {
+    return TRADE.margin + TRADE.patience * this.ctx.toDeadline
+  }
+
+  /**
+   * Whether the assistant accepts a trade a Club proposes to it (ADR-033,
+   * #167): it answers by the rules of its own search. During a Season a trade
+   * moves Players one way, a seller giving them for a payment: it gives only as
+   * a seller the Players it offers, and takes them only as a buyer. Giving a
+   * Player it asks what a seller asks and its share; it always gains at least
+   * `answer`.
+   */
   accepts(trade: Trade, clubId: ClubId): boolean {
-    return this.gain(trade, clubId) >= TRADE.margin
+    const [a, b] = trade.sides
+    const [mine, theirs] = a.clubId === clubId ? [a, b] : [b, a]
+    const gives = mine.players.length > 0
+    const takes = theirs.players.length > 0
+    if (!this.ctx.between) {
+      if (gives === takes) return false
+      if (gives && !this.sells(clubId)) return false
+      if (gives && mine.players.some((id) => !this.offers(this.player(id)))) return false
+      if (takes && !this.buys(clubId)) return false
+    }
+    const gain = this.gain(trade, clubId)
+    if (!gives) return gain >= TRADE.answer
+    if (gain < Math.max(TRADE.answer, this.asked())) return false
+    return sellersShare(gain, this.gain(trade, theirs.clubId))
   }
 
   player(id: PlayerId): Player {
@@ -375,6 +428,11 @@ export class TradeMarket {
     if (!found) throw new Error(`No tradable pick ${ref.year}:${ref.round}:${ref.clubId}`)
     return found
   }
+}
+
+/** Several buyers bid for a Player: the seller takes its share of what the trade gains. */
+function sellersShare(seller: number, buyer: number): boolean {
+  return seller >= TRADE.share * (seller + buyer)
 }
 
 /** A side giving nothing yet. */
@@ -397,23 +455,16 @@ const PAYMENTS = { picks: 12, prospects: 4, players: 4 }
  */
 export function assistantTrades(market: TradeMarket): Trade[] {
   const { ctx } = market
-  const between = ctx.now >= 1
+  const { between } = ctx
   const candidates: { trade: Trade; score: number }[] = []
   const payments = new Map<string, TradeSide[]>()
-  const sellers = ctx.clubs.filter(
-    (club) => ctx.assistant(club.id) && (between || ctx.chance(club.id) < TRADE.sell),
-  )
+  const sellers = ctx.clubs.filter((club) => ctx.assistant(club.id) && market.sells(club.id))
   for (const seller of sellers) {
-    const offered = contractedOf(seller).filter(
-      (p) =>
-        ctx.tradable(p) &&
-        (between || (p.contract?.years ?? 0) <= TRADE.offeredYears) &&
-        (between || positionGroup(p) !== 'goalie'),
-    )
+    const offered = contractedOf(seller).filter((p) => market.offers(p))
     for (const player of offered) {
       for (const buyer of ctx.clubs) {
         if (buyer.id === seller.id || !ctx.assistant(buyer.id)) continue
-        if (!between && ctx.chance(buyer.id) <= TRADE.buy) continue
+        if (!market.buys(buyer.id)) continue
         const best = bestPayment(market, seller, buyer, player, payments)
         if (best) candidates.push(best)
       }
@@ -514,10 +565,8 @@ function bestPayment(
       const trade: Trade = { sides: [give, payment] }
       const gainSeller = market.gain(trade, seller.id)
       const gainBuyer = market.gain(trade, buyer.id)
-      const asked = TRADE.margin + TRADE.patience * ctx.toDeadline
-      if (gainSeller < asked || gainBuyer < TRADE.margin) continue
-      // Several buyers bid for a Player: the seller takes its share of what the trade gains.
-      if (gainSeller < TRADE.share * (gainSeller + gainBuyer)) continue
+      if (gainSeller < market.asked() || gainBuyer < TRADE.margin) continue
+      if (!sellersShare(gainSeller, gainBuyer)) continue
       const score = gainSeller + gainBuyer
       if (best && score <= best.score) continue
       if (!ctx.valid(trade)) continue
