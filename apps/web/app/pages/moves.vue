@@ -60,7 +60,7 @@ interface Violation {
   budget?: number
 }
 
-async function save(moves: { callUps: string[]; releases: string[] }) {
+async function save(moves: { callUps: string[]; releases: string[] }): Promise<boolean> {
   failure.value = null
   problems.value = []
   try {
@@ -69,6 +69,7 @@ async function save(moves: { callUps: string[]; releases: string[] }) {
     if (page.value) load(page.value.declared ?? page.value.proposal)
     after.value = page.value?.payroll.after ?? null
     saved.value = true
+    return true
   } catch (error) {
     const data = (error as { data?: { data?: unknown } }).data?.data
     if (Array.isArray(data)) {
@@ -85,6 +86,7 @@ async function save(moves: { callUps: string[]; releases: string[] }) {
     } else {
       failure.value = 'errors.saveFailed'
     }
+    return false
   }
 }
 
@@ -92,6 +94,21 @@ const saveOwn = () => save({ callUps: [...callUps.value], releases: [...releases
 const useAssistant = () =>
   page.value &&
   save({ callUps: [...page.value.proposal.callUps], releases: [...page.value.proposal.releases] })
+
+/** Makes the moves shown and opens the market (#169). */
+const busy = ref(false)
+async function goOn() {
+  busy.value = true
+  try {
+    if (!(await saveOwn())) return
+    await $fetch('/api/moves/close', { method: 'POST' })
+    await navigateTo('/market')
+  } catch {
+    failure.value = 'errors.moveOnFailed'
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
@@ -102,8 +119,11 @@ const useAssistant = () =>
         <button type="button" class="button" @click="useAssistant">
           {{ t('moves.useAssistant') }}
         </button>
-        <button type="button" class="button button-go" @click="saveOwn">
+        <button type="button" class="button" :disabled="busy" @click="saveOwn">
           {{ t('moves.save') }}
+        </button>
+        <button type="button" class="button button-go" :disabled="busy" @click="goOn">
+          {{ t('moves.close') }}
         </button>
       </div>
     </header>

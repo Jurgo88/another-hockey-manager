@@ -401,3 +401,43 @@ since #127. The author chose on 2026-12-29:
   notice says so. As the next Season starts the Club is told which of the
   Players it let go or released signed with another Club (`signedElsewhere`)
   or left the league unsigned.
+
+## Amendment, 2027-01-02: the market in the application (#169)
+
+Item 11b gives a Manager the market the web left to the assistant. The author
+chose on 2026-12-29 and 2027-01-01:
+
+- **He opens it.** The Roster window no longer waits for the next Season: the
+  Manager closes it (`runRosterMoves`), his moves or the assistant's made, and
+  the market opens. Starting the next Season still closes every window left
+  open.
+- **Round by round.** The page shows the round, every free agent and the
+  Club's offers for it: its own if it declared them (`setOffers`), the
+  assistant's otherwise, so a round can be resolved without changing anything.
+  He resolves one round (`marketRound`) or leaves the rest to the assistant,
+  whose offers then make every round until the market closes. After each round
+  he is told what became of each offer: signed with his Club, with another, or
+  still free. The league's signings so far are listed.
+- **An offer** names a term up to the longest his Club may offer the Player,
+  and a cap hit in steps of 5% of the ask for that term, from 90% to 125%,
+  within the band and the league's minimum and maximum. The page shows the
+  rules the offers break, by name, the places the Club has open in each group,
+  and the payroll for the Season ahead with every offer taken, as the market
+  counts it: a Player the assistant would put on the farm counts only above the
+  buried allowance, so a cheap signing may lower it.
+- **In the first round** a Club's offers to its own Players testing the market
+  stand, whatever it declares; it may raise one, not withdraw it.
+- **What he sees of a free agent.** Public facts only, until a Club's own view
+  of item 12: age, position, where he comes from (a Club of the league, the
+  Club whose prospect he was, or outside the league), last Season's statistics,
+  his role then ranked by ice time in his Club, and what he asks for each term.
+  Never an attribute, a level or a potential, and not his place by role, which
+  `roles()` ranks by level for a Player who did not play.
+- **Trades** wait while the market's rounds are played and open again once it
+  has closed, until the next Season (ADR-033 amendment).
+
+A Manager may offer up to 125% of an ask where the assistant offers the ask, and
+money weighs most in how a free agent rates an offer: he will mostly sign whom
+he wants. He pays for it with room under the cap and his budget, and chooses by
+public facts. The author chose on 2027-01-01 not to probe it; R-09 records it,
+watched in play.

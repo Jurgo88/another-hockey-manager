@@ -216,3 +216,112 @@ add moves broke an asserted row:
 Most trades pay for a Player with a pick, so a trade moves one regular. Doubling
 the movers is a question of what a trade is paid with, outside the calibration
 of item 9.
+
+## Amendment, 2026-12-30: trades in the application (#167)
+
+Item 11a gives a Manager the trades the web left to the assistant. The author
+chose on 2026-12-29 and 2026-12-30:
+
+- **The Manager makes his Club's trades.** A career's Club is always in
+  `managedTrades`, so the assistant never trades it. `careers.manages_trades`,
+  true by default, is applied to the state on every load; a settings page hands
+  the trades back to the assistant (ADR-029 amendment).
+- **What he sees of another Club.** Public facts only, until a Club's own view
+  of item 12: age, position, statistics this Season and the last, his role in
+  his Club ranked by ice time, his contract and what of it may be kept. Never an
+  attribute, a level or a potential: the role is read from ice time, not from
+  `roles()`, which reads levels. His own Players show as his Roster shows them.
+- **When.** Any day of the regular Season before the deadline, made before the
+  next day, and in the draft, re-signing and Roster windows between Seasons. The
+  window after the market comes with 11b. A Manager may check a trade before
+  proposing it: the rules it breaks, by name, and the payroll it leaves.
+- **The answer.** The other Club's assistant answers at once. A refusal says
+  only that it declined, and there is no limit on attempts.
+- **Offers to the Manager** from the assistants are left to Phase 4.
+
+### The assistant answers by the rules of its own trades (R-09)
+
+The assistant accepted any trade proposed to it that gained it `margin`, while
+its own search trades only as a seller or a buyer, with patience and its share.
+A scratch probe of R-09 played a greedy Manager for one Club: every week until
+the deadline, and in every window between Seasons, it listed every trade the
+assistant would accept and made the best by its own Club's view, up to four. It
+is compared with the same Club left to the assistant, over four seeds, from
+fourth, sixteenth and twenty-eighth place in the first Season. Points over the
+assistant in the second Season:
+
+| Answer | 4th | 16th | 28th | Mean | Trades a year |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `margin`, as built | +29 | +65 | +61 | +51 | 68 |
+| `margin` 0.02 for every Club | +21 | +37 | +62 | +40 | 67 |
+| 0.05 to answer only | +1 | +38 | +25 | +21 | 48 |
+| One trade a week, a seller's patience and share, 0.02 | +2 | +27 | +10 | +13 | 20 |
+| Eight a year, a seller's patience and share, 0.02 | +11 | +22 | +6 | +13 | 8 |
+| **The rules of its own search, 0.02** | **+1** | **+23** | **+18** | **+14** | **27** |
+
+As built, a Manager who knew every Player's true value gained 17 to 69 points. With the rules of its own search the Club answering gains a median 0.02
+of the cap by a trade, where as built it lost 0.018; with a limit of eight a year
+and no roles it lost 0.08, since the Manager kept only the most lopsided trades.
+
+The author chose the rules of its own search, without a limit, on 2026-12-30,
+for realism: trades gather before the deadline as they do between assistants.
+During a Season the assistant accepts only a trade moving Players one way, for a
+payment. It gives a Player only as a seller (out of the race), only the Players
+it offers (`offeredYears`, no Goalie), and asks what a seller asks (`patience`)
+and its `share`; it takes Players only as a buyer (in the race). Between Seasons
+any Club trades anyone. It always gains `TRADE.answer`, 0.02. No Club sells on a
+Season's first days, so the probe's greedy Manager made no trade in the first
+seven weeks, and its median trade fell 36 days before the deadline. The page
+shows each Club's stance, read from the table, and which Players a seller
+offers. The rules are the same code as the assistant's own search, and only a
+proposal reads them, so runs with assistants only are unchanged.
+
+### What the simulation gained
+
+- `tradablePicksOf`, `tradePayroll`, `tradeMarketOf` and their counterparts
+  between Seasons, and `setOffseasonManagesTrades`.
+- A trade during a Season that leaves a Club with one active Goalie calls up its
+  farm's best, within the trade: the engine refused a Lineup without two.
+- In the re-signing and Roster windows a trade may leave a Club short of a
+  Lineup if it leaves it no shorter: Clubs are short there before the market.
+  Elsewhere the rule stands, and relaxing it everywhere changed runs.
+- A trade between Seasons drops a side's declaration in an open window that no
+  longer fits, as a re-signing or a release of a Player it no longer holds; the
+  assistant's stands in its place, and the Manager is told.
+- The trade context says whether it is read between Seasons: a Season's first
+  day has the whole of it ahead, as between Seasons.
+
+## Amendment, 2027-01-02: one round between Seasons, and trades after the market (#169)
+
+The assistant was to trade in two rounds between Seasons, as the Season ends
+and after the market. The second never traded: `startNextSeason` ran it once the
+market had closed, and `offseasonTradeViolations` refused every trade in the
+phase `closed`. Every calibration since #138 was made without it.
+
+Turning it on, with trades closed only while the market's rounds are played,
+measured over ten Seasons on 2027-01-01:
+
+| Eight generated leagues | Without | With | Band |
+| --- | ---: | ---: | --- |
+| Another Club the next Season | 14.7% | 16.4% | ≥ 14.9% |
+| More than one Club in a Season | 4.1% | 3.9% | 9.6% ±3 |
+| Moves in the 14 days before the deadline | 44.4% | 47.7% | 48.5% ±15 |
+| Fewest Clubs first, in any run | 4 | 5 | ≥ 5 |
+| Players aged 23 or younger, Season 10 | in band | 35.04% | ≤ 35% |
+| Leaving the league aged 24-27 | in band | 0.1046 | ≤ 0.103 |
+| Forward bottom third's wage, Season 10 over Season 1 | in band | 0.825 | ≥ 0.85 |
+| A starter out-saves the rest by | in band | 0.0126 | ≤ 0.0115 |
+
+On the roster file six asserted rows left their bands: the spread of points in
+the tenth Season (19.7), the middle and bottom thirds of forwards' wages and the
+middle third of defencemen's, the share aged 23 or younger (36.8%) and leaving
+at 24-27. Club strength spread out over ten Seasons (×1.04, against ×0.83
+without it): trades after the market made strong Clubs stronger.
+
+The author chose on 2027-01-02 to leave the assistant one round between
+Seasons, as the Season ends, rather than refit the league or report those rows.
+The call that never traded is removed, and runs with assistants only are
+unchanged. Trades are closed while the market's rounds are played and open
+once it has closed, until the next Season: a Manager may propose then, and the
+other Club's assistant answers as in any window between Seasons. The assistant
+itself does not search in that window.

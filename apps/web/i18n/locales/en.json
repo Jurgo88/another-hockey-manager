@@ -34,7 +34,7 @@
     "playoffs_missed": "Missed the playoffs.",
     "playoffsLost": "Out of the playoffs in round {round}.",
     "playoffs_champion": "Won the championship.",
-    "assistantDecides": "Draft your prospects, re-sign or let go the Players whose contracts ran out, and set your call-ups and releases, or leave them to your assistant.",
+    "assistantDecides": "Draft your prospects, re-sign or let go the Players whose contracts ran out, set your call-ups and releases, and make your offers in the market, or leave them to your assistant.",
     "startNext": "Start Season {year}",
     "signOut": "Sign out",
     "nextTitle": "Next up",
@@ -52,7 +52,9 @@
     "toDraft": "Go to the draft",
     "draftResults": "Draft results",
     "toMoves": "Roster moves",
-    "toReSign": "Re-sign Players"
+    "toReSign": "Re-sign Players",
+    "toMarket": "Free-agent market",
+    "marketResults": "Market results"
   },
   "errors": {
     "signedOut": "Please sign in.",
@@ -84,7 +86,15 @@
     "noHistory": "That Season has not been played in this career.",
     "noPlayer": "This career has no such Player.",
     "reSigningClosed": "The re-signing window has closed.",
-    "invalidReSignings": "Those re-signings break the rules."
+    "invalidReSignings": "Those re-signings break the rules.",
+    "invalidTrade": "That trade breaks the rules.",
+    "tradesClosed": "Trades are closed now.",
+    "tradeFailed": "The trade could not be proposed. Refresh the page and try again.",
+    "invalidSettings": "Those settings are not valid.",
+    "marketNotOpen": "The market opens once the Roster window is closed.",
+    "marketClosed": "The market has closed.",
+    "invalidOffers": "The offers break the market’s rules.",
+    "marketFailed": "The market did not move on. Reload the page and try again."
   },
   "nav": {
     "label": "Main menu",
@@ -98,7 +108,10 @@
     "tactics": "Tactics",
     "notices": "Inbox",
     "history": "History",
-    "payroll": "Payroll"
+    "payroll": "Payroll",
+    "trades": "Trades",
+    "market": "Market",
+    "settings": "Settings"
   },
   "decided": {
     "regulation": "Regulation",
@@ -358,7 +371,7 @@
     "ownHelp": "These are your own moves. The assistant’s are a click away.",
     "assistantHelp": "These are the assistant’s moves. Change them and save to make them yours.",
     "gaps": "Places to fill, left by Players who went: {positions}. Gaps you leave are filled from undrafted Players.",
-    "saved": "Saved. They are made as the next Season starts.",
+    "saved": "Saved. They are made when the window closes.",
     "prospects": "Your prospects",
     "callUp": "Call up",
     "release": "Release",
@@ -385,7 +398,8 @@
     "buyout": "Buyout",
     "buyoutOf": "{capHit} × {years}",
     "payroll": "Payroll ahead: {before}, with these moves {after}, budget {budget}.",
-    "buyoutHelp": "A release is a buyout: what is left of his contract stays as dead money, spread over twice the Seasons left."
+    "buyoutHelp": "A release is a buyout: what is left of his contract stays as dead money, spread over twice the Seasons left.",
+    "close": "Close the window and open the market"
   },
   "history": {
     "title": "Club history",
@@ -494,5 +508,120 @@
       "overCap": "With these re-signings the Club would pay {payroll}% of the cap, above it.",
       "overBudget": "With these re-signings the Club would pay {payroll}% of the cap, above its budget of {budget}%."
     }
+  },
+  "trades": {
+    "title": "Trades",
+    "openSeason": "Trades are open until the deadline: {days} days left. A trade is made before the next day.",
+    "openOffseason": "Trades are open in this window between Seasons.",
+    "closed": {
+      "deadline": "The trade deadline has passed. Trades open again after the Season.",
+      "playoffs": "No trades during the playoffs.",
+      "market": "No trades in this window."
+    },
+    "followed": "You are following a Fixture: propose once it is over.",
+    "help": "Tick what your Club gives and what it takes. The other Club’s assistant answers at once, by what its scouting sees and what it needs. Of another Club’s Players you see what is public: age, position, statistics, role by ice time and contract.",
+    "rules": "During a Season a Player moves one way only, for a payment: a Club out of the playoff race sells Players with at most two Seasons left on their contracts, never a Goalie, and asks more the further the deadline is; a Club in the race buys. Between Seasons any Club trades any Player.",
+    "yours": "You make your Club’s trades: the assistant never trades it.",
+    "assistants": "The assistant makes your Club’s trades. You may still propose your own.",
+    "payrollSeason": "Cap charge over the regular Season",
+    "payrollAhead": "Payroll for the Season ahead",
+    "after": "after the trade",
+    "partner": "Trade with",
+    "give": "{club} gives",
+    "take": "{club} gives",
+    "role": "Role",
+    "now": "This Season",
+    "kept": "Kept",
+    "farm": "farm",
+    "notOffered": "not offered",
+    "stance": {
+      "sells": "sells",
+      "buys": "buys",
+      "waits": "not trading yet",
+      "any": ""
+    },
+    "hint": {
+      "oneWay": "During a Season Players move one way only: this trade will be declined.",
+      "noPlayer": "During a Season a trade moves a Player: this one will be declined.",
+      "notBuying": "{club} is not buying now: it will not take Players."
+    },
+    "prospects": "Prospects",
+    "noProspects": "No prospects.",
+    "drafted": "drafted {year}, round {round}, {pick}. overall",
+    "picks": "Draft picks",
+    "pick": "{year} draft, round {round} ({club})",
+    "propose": "Propose the trade",
+    "made": "Done: the trade is made.",
+    "madeSeason": "Done: the trade is made before the next day. Your Lineup adjusts by itself, and the assistant places newcomers on the Roster or the farm.",
+    "dropped": "Done: the trade is made. Your declaration in this window no longer fitted, so the assistant’s stands; check it again.",
+    "declined": "Declined.",
+    "league": "Trades in the league",
+    "noneYet": "No trades yet.",
+    "move": "Day {day}: {name}, {from} → {to}",
+    "violation": {
+      "closed": "Trades are closed now.",
+      "sameClub": "A Club cannot trade with itself.",
+      "empty": "The trade moves nothing.",
+      "notHeld": "{club} does not hold {name}, or his contract does not run past this Season.",
+      "pickNotOwned": "{club} does not own the pick {pick}.",
+      "pickOutOfRange": "The pick {pick} is not of the next three drafts.",
+      "retainedTwice": "{name}’s contract has been retained once already.",
+      "retainedTooMuch": "At most {max}% of {name}’s cap hit may be kept, not {share}%.",
+      "tooManyRetained": "{club} would keep part of more than {max} contracts.",
+      "overCap": "After it {club} would be over the cap.",
+      "overBudget": "After it {club} would be over its budget of {budget}%.",
+      "belowFloor": "After it {club} would fall below the floor.",
+      "tooManyContracts": "After it {club} would hold {contracts} contracts, more than {max}.",
+      "cannotDress": "After it {club} could not dress a Lineup."
+    }
+  },
+  "market": {
+    "title": "Free-agent market before Season {year}",
+    "round": "Round {round}",
+    "help": "Every Club makes its offers at once; each free agent takes the one he rates best, by money against his ask, the role he would have and the Club’s strength. Offers not taken lapse, and whoever is left asks less in the next round. Of a free agent you see what is public.",
+    "ownHelp": "These are your own offers for this round. The assistant’s are a click away.",
+    "assistantHelp": "These are the assistant’s offers for this round. Change them, or resolve the round with them.",
+    "room": "Places open: {forward} forwards, {defence} defencemen, {goalie} Goalies",
+    "payroll": "Payroll ahead",
+    "after": "with every offer taken",
+    "useAssistant": "Use the assistant’s",
+    "save": "Save my offers",
+    "resolve": "Resolve the round",
+    "finish": "Leave the rest to the assistant",
+    "saved": "Saved.",
+    "closed": "The market is closed. Whoever nobody signed has left the league. The next Season can start, and trades are open until then.",
+    "results": "Round {round}: your offers",
+    "noOffers": "You made no offer this round.",
+    "outcome": {
+      "signed": "{name} signed with you.",
+      "elsewhere": "{name} signed with {club}.",
+      "free": "{name} is still a free agent."
+    },
+    "none": "Nobody.",
+    "from": "From",
+    "outside": "outside the league",
+    "prospect": "prospect of {club}",
+    "ask": "Ask",
+    "offer": "Offer",
+    "standing": "your offer stands",
+    "signings": "Signed so far",
+    "noSignings": "Nobody has signed yet.",
+    "signing": "Round {round}: {name} to {club}",
+    "violation": {
+      "notFreeAgent": "{name} is not a free agent.",
+      "offeredTwice": "{name} is offered twice.",
+      "outsideBand": "The offer to {name} is outside what he would consider.",
+      "termOutOfRange": "The offer to {name} runs {years} Seasons; at most {max}.",
+      "noRoom": "{offers} offers to {group}, with room for {room}.",
+      "overCap": "With every offer taken the Club would pay {payroll}% of the cap, above it.",
+      "overBudget": "With every offer taken the Club would pay {payroll}% of the cap, above its budget of {budget}%.",
+      "cannotDress": "With every offer taken the Club could not dress a Lineup."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "trades": "I make my Club’s trades",
+    "tradesHelp": "On: the assistant never trades your Club, and you trade on the Trades page. Off: the assistant trades for your Club as it does for every other.",
+    "saved": "Saved."
   }
 }

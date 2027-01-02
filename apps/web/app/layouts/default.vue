@@ -6,6 +6,8 @@ const sections = [
   { to: '/notices', key: 'nav.notices' },
   { to: '/roster', key: 'nav.roster' },
   { to: '/payroll', key: 'nav.payroll' },
+  { to: '/trades', key: 'nav.trades' },
+  { to: '/market', key: 'nav.market' },
   { to: '/lineup', key: 'nav.lineup' },
   { to: '/tactics', key: 'nav.tactics' },
   { to: '/fixtures', key: 'nav.fixtures' },
@@ -13,6 +15,7 @@ const sections = [
   { to: '/leaders', key: 'nav.leaders' },
   { to: '/playoffs', key: 'nav.playoffs' },
   { to: '/history', key: 'nav.history' },
+  { to: '/settings', key: 'nav.settings' },
 ]
 
 const route = useRoute()

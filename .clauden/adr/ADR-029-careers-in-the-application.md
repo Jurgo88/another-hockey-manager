@@ -196,3 +196,12 @@ money is not added to `seasons.record` until a screen needs it.
 The round trip test holds the contract too: a record stored and read back is
 the record `recordOf` made, and a row without a contract reads back as a Roster
 entry without one.
+
+## Amendment, 2026-12-30: who makes a career's trades (#167)
+
+The author chose on 2026-12-29 to keep who makes a career's trades on the
+career: `careers.manages_trades`, a boolean, true by default. It is applied to
+the state on every load, during a Season and between Seasons, so a career
+started before the column gets it on its next load, and the state is never the
+place it is decided. A settings page turns it off, handing the Club's trades
+back to the assistant, and on. The farm's switch of item 11c joins it there.
