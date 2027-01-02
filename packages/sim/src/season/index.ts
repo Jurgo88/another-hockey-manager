@@ -1288,6 +1288,27 @@ function offersPayroll(off: Offseason, club: Club, offers: readonly Offer[]) {
   }
 }
 
+/** A Club's payroll for the Season ahead as it stands, and with every one of its offers taken (#169). */
+export function marketPayroll(
+  off: Offseason,
+  clubId: ClubId,
+  offers: readonly Offer[],
+): { before: number; after: number } {
+  return offersPayroll(off, offseasonClub(off, clubId), offers)
+}
+
+/** The places a Club has open in each group of its 16-10-3 shape, for its offers (#169). */
+export function marketRoom(off: Offseason, clubId: ClubId): Record<PositionGroup, number> {
+  return roomOf(offseasonClub(off, clubId))
+}
+
+/** The longest term a Club may offer a free agent: more to its own Player (ADR-030, #169). */
+export function maxOfferTerm(off: Offseason, playerId: PlayerId, clubId: ClubId): number {
+  const agent = off.freeAgents.find((a) => a.player.id === playerId)
+  if (!agent) throw new Error(`Player ${playerId} is not a free agent`)
+  return maxTermFor(off, agent, clubId)
+}
+
 /** The rules a Club's offers break (ADR-032). */
 export function offerViolations(
   off: Offseason,
@@ -1718,8 +1739,9 @@ function needsAtOpening(off: Offseason, club: Club): Natural[] {
  * assistant builds one with the same Tactics.
  */
 export function startNextSeason(offseason: Offseason): SeasonState {
-  // The assistant trades again once the market has closed (ADR-033).
-  const off = withOffseasonTrades(runMarket(offseason))
+  // The assistant trades once between Seasons, as the Season ends; after the
+  // market only a Manager's proposals are made (ADR-033 amendment, #169).
+  const off = runMarket(offseason)
   const state = off.ended
   const year = off.year
   const fresh = freshSeason(state.seed, state.structure, year)
@@ -4346,9 +4368,13 @@ export function tradeViolations(
   return violations
 }
 
-/** The rules a trade between Seasons breaks (ADR-033): the cap on the Season ahead and the 50 contracts. */
+/**
+ * The rules a trade between Seasons breaks (ADR-033): the cap on the Season
+ * ahead and the 50 contracts. Trades wait while the market's rounds are played,
+ * and open again once it has closed, before the next Season (#169).
+ */
 export function offseasonTradeViolations(off: Offseason, trade: Trade): TradeViolation[] {
-  if (off.phase === 'closed') return [{ kind: 'closed' }]
+  if (off.phase === 'market') return [{ kind: 'closed' }]
   const ended = off.ended
   const violations = heldViolations(
     off.clubs,

@@ -10,11 +10,20 @@ import {
   InvalidMovesError,
   isSeasonOver,
   makePick,
+  marketPayroll,
+  marketRoom,
+  marketRound,
+  maxOfferTerm,
   offseasonScoutOf,
+  offseasonTradablePicksOf,
+  offseasonTradeViolations,
   proposedMoves,
+  proposedOffers,
   runDraft,
   runMarket,
   runReSigning,
+  runRosterMoves,
+  setOffers,
   setRosterMoves,
   startNextSeason,
   startNoticesOf,
@@ -214,10 +223,7 @@ describe('notices between Seasons', () => {
     for (const club of next.clubs) {
       const notices = startNoticesOf(drafted, next, club.id)
       const released = market.rosterMoves[club.id]?.released ?? []
-      const left = new Set([
-        ...expiredOf(drafted, club.id),
-        ...released,
-      ])
+      const left = new Set([...expiredOf(drafted, club.id), ...released])
       expect(
         notices
           .filter((n) => n.kind === 'signedElsewhere')
@@ -251,5 +257,67 @@ describe('notices between Seasons', () => {
     for (const club of next.clubs) {
       expect(startNoticesOf(off, next, club.id)).toEqual(startNoticesOf(atOnce, next, club.id))
     }
+  })
+})
+
+describe('the market, round by round (#169)', () => {
+  let market: Offseason
+  beforeAll(() => {
+    market = runRosterMoves(runReSigning(runDraft(off)))
+  })
+
+  it('is the market played at once when nobody declares, round after round', () => {
+    expect(market.phase).toBe('market')
+    let stepped = market
+    while (stepped.phase === 'market') stepped = marketRound(stepped)
+    expect(stepped).toEqual(runMarket(market))
+  })
+
+  it("makes a Club's declared offers in place of the assistant's, any Manager alike (D-04)", () => {
+    // A Club the assistant would have offer to someone not its own.
+    const club = market.clubs.find((c) =>
+      proposedOffers(market, c.id).some(
+        (o) => market.freeAgents.find((a) => a.player.id === o.playerId)?.standing?.clubId !== c.id,
+      ),
+    )!
+    const next = marketRound(setOffers(market, club.id, []))
+    // Only its offers to its own Players testing the market stand in the first round.
+    const standing = new Set(
+      market.freeAgents.filter((a) => a.standing?.clubId === club.id).map((a) => a.player.id),
+    )
+    const signed = next.signings.filter((s) => s.clubId === club.id && s.round === 1)
+    expect(signed.every((s) => standing.has(s.playerId))).toBe(true)
+    const signedByAssistant = marketRound(market).signings.filter((s) => s.clubId === club.id)
+    expect(signedByAssistant.length).toBeGreaterThan(0)
+  })
+
+  it('names the room, the payroll offers leave and the longest term a Club may offer', () => {
+    const club = market.clubs[0]!
+    const room = marketRoom(market, club.id)
+    expect(Math.min(room.forward, room.defence, room.goalie)).toBeGreaterThanOrEqual(0)
+    const offers = proposedOffers(market, club.id)
+    const payroll = marketPayroll(market, club.id, offers)
+    expect(marketPayroll(market, club.id, []).after).toBeCloseTo(payroll.before)
+    expect(payroll.after).toBeGreaterThanOrEqual(payroll.before)
+    const { maxTerm } = market.ended.capRules
+    const agent = market.freeAgents.find((a) => a.origin === 'league')!
+    const other = market.clubs.find((c) => c.id !== agent.player.clubId)!
+    expect(maxOfferTerm(market, agent.player.id, agent.player.clubId)).toBe(maxTerm.ownClub)
+    expect(maxOfferTerm(market, agent.player.id, other.id)).toBe(maxTerm.otherClub)
+  })
+
+  it('closes trades while its rounds are played, and opens them once it has closed', () => {
+    const [x, y] = market.clubs
+    const pick = offseasonTradablePicksOf(market, x!.id)[0]!
+    const trade = {
+      sides: [
+        { clubId: x!.id, players: [], prospects: [], picks: [pick] },
+        { clubId: y!.id, players: [], prospects: [], picks: [] },
+      ],
+    } as const
+    expect(offseasonTradeViolations(market, trade)).toEqual([{ kind: 'closed' }])
+    const closed = runMarket(market)
+    expect(closed.phase).toBe('closed')
+    expect(offseasonTradeViolations(closed, trade)).not.toContainEqual({ kind: 'closed' })
   })
 })
