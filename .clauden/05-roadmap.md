@@ -408,6 +408,14 @@ once, by the rules of its own trades, so trades gather before the deadline; the
 R-09 probe behind that choice is in the ADR-033 amendment. Offers from the
 assistants to a Manager are left to Phase 4.
 
+11b is done in #169. A Manager closes the Roster window himself and plays the
+market round by round on a market page: his offers, prefilled with the
+assistant's, in steps of 5% of the ask, the payroll they leave, and what became
+of each; or he leaves the rest to the assistant (ADR-032 amendment). Trades open
+again once the market has closed. The assistant's own trade round after the
+market, which had never traded, is removed rather than refitted (ADR-033
+amendment).
+
 **Gate:** ten simulated Seasons of AI-only roster movement, on eight generated
 leagues and the 2025-26 roster file, leave wage inflation and talent
 distribution inside defined bounds, and the table targets deferred from the

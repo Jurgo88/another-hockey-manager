@@ -290,3 +290,38 @@ proposal reads them, so runs with assistants only are unchanged.
   assistant's stands in its place, and the Manager is told.
 - The trade context says whether it is read between Seasons: a Season's first
   day has the whole of it ahead, as between Seasons.
+
+## Amendment, 2027-01-02: one round between Seasons, and trades after the market (#169)
+
+The assistant was to trade in two rounds between Seasons, as the Season ends
+and after the market. The second never traded: `startNextSeason` ran it once the
+market had closed, and `offseasonTradeViolations` refused every trade in the
+phase `closed`. Every calibration since #138 was made without it.
+
+Turning it on, with trades closed only while the market's rounds are played,
+measured over ten Seasons on 2027-01-01:
+
+| Eight generated leagues | Without | With | Band |
+| --- | ---: | ---: | --- |
+| Another Club the next Season | 14.7% | 16.4% | ≥ 14.9% |
+| More than one Club in a Season | 4.1% | 3.9% | 9.6% ±3 |
+| Moves in the 14 days before the deadline | 44.4% | 47.7% | 48.5% ±15 |
+| Fewest Clubs first, in any run | 4 | 5 | ≥ 5 |
+| Players aged 23 or younger, Season 10 | in band | 35.04% | ≤ 35% |
+| Leaving the league aged 24-27 | in band | 0.1046 | ≤ 0.103 |
+| Forward bottom third's wage, Season 10 over Season 1 | in band | 0.825 | ≥ 0.85 |
+| A starter out-saves the rest by | in band | 0.0126 | ≤ 0.0115 |
+
+On the roster file six asserted rows left their bands: the spread of points in
+the tenth Season (19.7), the middle and bottom thirds of forwards' wages and the
+middle third of defencemen's, the share aged 23 or younger (36.8%) and leaving
+at 24-27. Club strength spread out over ten Seasons (×1.04, against ×0.83
+without it): trades after the market made strong Clubs stronger.
+
+The author chose on 2027-01-02 to leave the assistant one round between
+Seasons, as the Season ends, rather than refit the league or report those rows.
+The call that never traded is removed, and runs with assistants only are
+unchanged. Trades are closed while the market's rounds are played and open
+once it has closed, until the next Season: a Manager may propose then, and the
+other Club's assistant answers as in any window between Seasons. The assistant
+itself does not search in that window.
