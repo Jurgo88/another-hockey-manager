@@ -34,7 +34,7 @@
     "playoffs_missed": "Do playoff sa nedostal.",
     "playoffsLost": "Vypadol v {round}. kole playoff.",
     "playoffs_champion": "Získal titul.",
-    "assistantDecides": "Vydraftuj si prospektov, predĺž zmluvy alebo pusti hráčov, ktorým skončili, a urči povolania a uvoľnenia, alebo to nechaj na asistenta.",
+    "assistantDecides": "Vydraftuj si prospektov, predĺž zmluvy alebo pusti hráčov, ktorým skončili, urči povolania a uvoľnenia a daj ponuky na trhu, alebo to nechaj na asistenta.",
     "startNext": "Začať sezónu {year}",
     "signOut": "Odhlásiť sa",
     "nextTitle": "Ďalej nasleduje",
@@ -52,7 +52,9 @@
     "toDraft": "Na draft",
     "draftResults": "Výsledky draftu",
     "toMoves": "Presuny súpisky",
-    "toReSign": "Predĺžiť zmluvy"
+    "toReSign": "Predĺžiť zmluvy",
+    "toMarket": "Trh voľných hráčov",
+    "marketResults": "Výsledky trhu"
   },
   "errors": {
     "signedOut": "Prihlás sa, prosím.",
@@ -88,7 +90,11 @@
     "invalidTrade": "Táto výmena porušuje pravidlá.",
     "tradesClosed": "Výmeny sú teraz zatvorené.",
     "tradeFailed": "Výmenu sa nepodarilo ponúknuť. Obnov stránku a skús znova.",
-    "invalidSettings": "Tieto nastavenia nie sú platné."
+    "invalidSettings": "Tieto nastavenia nie sú platné.",
+    "marketNotOpen": "Trh sa otvorí, keď zavrieš okno presunov súpisky.",
+    "marketClosed": "Trh sa už zavrel.",
+    "invalidOffers": "Ponuky porušujú pravidlá trhu.",
+    "marketFailed": "Trh sa neposunul. Obnov stránku a skús to znova."
   },
   "nav": {
     "label": "Hlavné menu",
@@ -104,6 +110,7 @@
     "history": "História",
     "payroll": "Mzdy",
     "trades": "Výmeny",
+    "market": "Trh",
     "settings": "Nastavenia"
   },
   "decided": {
@@ -364,7 +371,7 @@
     "ownHelp": "Toto sú tvoje vlastné presuny. Asistentove sú na jedno kliknutie.",
     "assistantHelp": "Toto sú asistentove presuny. Zmeň ich a ulož, aby boli tvoje.",
     "gaps": "Miesta na doplnenie po hráčoch, ktorí odišli: {positions}. Čo nedoplníš, doplnia nedraftovaní hráči.",
-    "saved": "Uložené. Urobia sa so štartom ďalšej sezóny.",
+    "saved": "Uložené. Urobia sa, keď sa okno zavrie.",
     "prospects": "Tvoji prospekti",
     "callUp": "Povolať",
     "release": "Uvoľniť",
@@ -391,7 +398,8 @@
     "buyout": "Odkúpenie",
     "buyoutOf": "{capHit} × {years}",
     "payroll": "Mzdy na sezónu: {before}, s týmito presunmi {after}, rozpočet {budget}.",
-    "buyoutHelp": "Uvoľnenie je odkúpenie: zvyšok zmluvy ostane ako mŕtve peniaze, rozložené na dvojnásobok zostávajúcich sezón."
+    "buyoutHelp": "Uvoľnenie je odkúpenie: zvyšok zmluvy ostane ako mŕtve peniaze, rozložené na dvojnásobok zostávajúcich sezón.",
+    "close": "Zavrieť okno a otvoriť trh"
   },
   "history": {
     "title": "História klubu",
@@ -565,6 +573,49 @@
       "belowFloor": "{club} by po nej klesol pod podlahu.",
       "tooManyContracts": "{club} by po nej mal {contracts} zmlúv, viac ako {max}.",
       "cannotDress": "{club} by po nej nevedel postaviť zostavu."
+    }
+  },
+  "market": {
+    "title": "Trh voľných hráčov pred sezónou {year}",
+    "round": "Kolo {round}",
+    "help": "Všetky kluby dávajú ponuky naraz; každý voľný hráč si vyberie tú, ktorú hodnotí najlepšie, podľa peňazí oproti svojej požiadavke, roly, ktorú by mal, a sily klubu. Neprijaté ponuky prepadnú a kto zostane, v ďalšom kole žiada menej. Z voľného hráča vidíš len verejné údaje.",
+    "ownHelp": "Toto sú tvoje vlastné ponuky na toto kolo. Asistentove sú na jedno kliknutie.",
+    "assistantHelp": "Toto sú asistentove ponuky na toto kolo. Zmeň ich, alebo s nimi kolo vyhodnoť.",
+    "room": "Voľné miesta: útočníci {forward}, obrancovia {defence}, brankári {goalie}",
+    "payroll": "Mzdy na budúcu sezónu",
+    "after": "ak prijmú všetky ponuky",
+    "useAssistant": "Použiť asistentove",
+    "save": "Uložiť moje ponuky",
+    "resolve": "Vyhodnotiť kolo",
+    "finish": "Zvyšok nechať na asistenta",
+    "saved": "Uložené.",
+    "closed": "Trh sa zavrel. Koho nikto nepodpísal, odišiel z ligy. Ďalšia sezóna môže začať a dovtedy sú otvorené výmeny.",
+    "results": "Kolo {round}: tvoje ponuky",
+    "noOffers": "V tomto kole si nedal žiadnu ponuku.",
+    "outcome": {
+      "signed": "{name} podpísal s tvojím klubom.",
+      "elsewhere": "{name} podpísal s klubom {club}.",
+      "free": "{name} je stále voľný hráč."
+    },
+    "none": "Nikto.",
+    "from": "Odkiaľ",
+    "outside": "mimo ligy",
+    "prospect": "prospekt klubu {club}",
+    "ask": "Požiadavka",
+    "offer": "Ponuka",
+    "standing": "platí tvoja ponuka",
+    "signings": "Doterajšie podpisy",
+    "noSignings": "Zatiaľ nikto nepodpísal.",
+    "signing": "Kolo {round}: {name} do klubu {club}",
+    "violation": {
+      "notFreeAgent": "{name} nie je voľný hráč.",
+      "offeredTwice": "{name} má ponuku dvakrát.",
+      "outsideBand": "Ponuka pre hráča {name} je mimo toho, čo by zvážil.",
+      "termOutOfRange": "Ponuka pre hráča {name} je na {years} sezón; najviac {max}.",
+      "noRoom": "{offers} ponúk pre {group}, miesto je pre {room}.",
+      "overCap": "Ak prijmú všetky ponuky, klub by platil {payroll} % stropu, nad ním.",
+      "overBudget": "Ak prijmú všetky ponuky, klub by platil {payroll} % stropu, nad rozpočtom {budget} %.",
+      "cannotDress": "Ak prijmú všetky ponuky, klub by nezostavil zostavu."
     }
   },
   "settings": {

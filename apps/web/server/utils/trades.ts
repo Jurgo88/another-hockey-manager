@@ -37,8 +37,13 @@ import { contractView } from './contracts'
  * contract, never an attribute.
  */
 
-/** The phases between Seasons a Manager may trade in. The window after the market comes with 11b. */
-export const OFFSEASON_TRADE_PHASES: readonly Offseason['phase'][] = ['draft', 'resign', 'roster']
+/** The phases between Seasons a Manager may trade in: every window but the market's rounds (#169). */
+export const OFFSEASON_TRADE_PHASES: readonly Offseason['phase'][] = [
+  'draft',
+  'resign',
+  'roster',
+  'closed',
+]
 
 /** Rules a trade breaks that leave nothing to price: the sides do not hold what they give. */
 const UNPRICED = new Set<TradeViolation['kind']>([

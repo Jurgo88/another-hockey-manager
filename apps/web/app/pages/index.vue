@@ -86,10 +86,19 @@ const startNext = () => act('/api/season/next', {}, 'errors.moveOnFailed')
             {{ t('season.toReSign') }}
           </NuxtLink>
         </template>
-        <template v-else>
+        <template v-else-if="season.step === 'roster'">
           <NuxtLink to="/draft" class="button button-link">{{ t('season.draftResults') }}</NuxtLink>
           <NuxtLink to="/moves" class="button button-go button-link">
             {{ t('season.toMoves') }}
+          </NuxtLink>
+        </template>
+        <template v-else>
+          <NuxtLink to="/draft" class="button button-link">{{ t('season.draftResults') }}</NuxtLink>
+          <NuxtLink
+            to="/market"
+            :class="['button', 'button-link', { 'button-go': season.step === 'market' }]"
+          >
+            {{ t(season.step === 'market' ? 'season.toMarket' : 'season.marketResults') }}
           </NuxtLink>
         </template>
         <button type="button" class="button" :disabled="busy" @click="startNext">
